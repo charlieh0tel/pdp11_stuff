@@ -2,6 +2,7 @@
 # stage image from the previous one, so a change reruns only what it affects.
 
 PATCHLEVEL := 457
+TAPE_SHA256 := dcfb4d30228e441215d8845b2d372695f295445da8141bde308c6f425e6e19ea
 DIST := 2.11BSD_patch$(PATCHLEVEL)
 TAPE := $(DIST).tape0
 DISK := $(DIST)-root.ra92
@@ -29,7 +30,7 @@ all: $(DISK)
 default: $(DEFAULT_DISK)
 
 $(TAPE):
-	./fetch.sh $(PATCHLEVEL)
+	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256)
 
 $(call stage,0): $(BASE_SOURCES)
 $(call stage,1): $(call stage,0) $(BASE_SOURCES)
