@@ -203,16 +203,18 @@ class Console:
 
 
 @contextlib.contextmanager
-def simulator(tape: Path, disk: Path) -> Iterator[Console]:
-    """Starts SIMH with tape and disk attached, echoing its console to stdout."""
+def spawned(program: str, arguments: list[str]) -> Iterator[Console]:
+    """Starts a program, echoing its output to stdout, and closes it on exit."""
     child = pexpect.spawn(
-        SIMULATOR,
-        [str(SIMH_CONFIG), str(tape), str(disk)],
-        encoding="ascii",
-        codec_errors="backslashreplace",
+        program, arguments, encoding="ascii", codec_errors="backslashreplace"
     )
     child.logfile_read = sys.stdout
     try:
         yield Console(child)
     finally:
         child.close(force=True)
+
+
+def simulator(tape: Path, disk: Path) -> contextlib.AbstractContextManager[Console]:
+    """Starts SIMH with tape and disk attached."""
+    return spawned(SIMULATOR, [str(SIMH_CONFIG), str(tape), str(disk)])

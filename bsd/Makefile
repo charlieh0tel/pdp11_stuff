@@ -6,6 +6,11 @@ DIST := 2.11BSD_patch$(PATCHLEVEL)
 TAPE := $(DIST).tape0
 DISK := $(DIST)-root.ra92
 DEFAULT_DISK := $(DIST)-default.ra92
+SMOKE_DISK := $(DIST)-smoke.ra92
+
+# The simulator must support NAT networking, such as Open SIMH's.
+SMOKE_SIMULATOR ?= pdp11
+SMOKE_PORT ?= 2323
 
 stage = $(DIST).stage$(1).ra92
 
@@ -17,7 +22,7 @@ DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local hosts networks netstart ntp.conf resolv.conf ttys)
 
-.PHONY: all default run run-default check clean clean-images
+.PHONY: all default run run-default smoke check clean clean-images
 
 all: $(DISK)
 
@@ -54,6 +59,11 @@ run: $(DISK)
 run-default: $(DEFAULT_DISK)
 	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
 
+smoke: $(DEFAULT_DISK)
+	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
+	uv run python -m bsdbuild.smoke $(SMOKE_SIMULATOR) $(SMOKE_DISK) $(SMOKE_PORT)
+	rm -f $(SMOKE_DISK)
+
 prlabel: prlabel.cc disklabel.h
 	c++ -std=c++17 -Wall -Wpedantic -o prlabel prlabel.cc
 
@@ -68,4 +78,4 @@ clean:
 	rm -f prlabel
 
 clean-images:
-	rm -f $(DISK) $(DEFAULT_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
+	rm -f $(DISK) $(DEFAULT_DISK) $(SMOKE_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp

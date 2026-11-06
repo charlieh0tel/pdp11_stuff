@@ -14,6 +14,7 @@ requires a C++17 compiler and Boost.
 | `make default` | Builds only the default image |
 | `make run` | Boots the site image in SIMH |
 | `make run-default` | Boots the default image in SIMH |
+| `make smoke` | Boots a copy of the default image and logs in over telnet; set `SMOKE_SIMULATOR` to a simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `prlabel` |
