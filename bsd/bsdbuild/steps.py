@@ -1,7 +1,11 @@
 """The steps through the kernel; each starts at the simulator's first prompt."""
 
+from pathlib import Path
+
 from bsdbuild import config
 from bsdbuild.console import BOOT_PROMPT, LONG_TIMEOUT_SECONDS, Console
+
+CUSTOM_DIR = Path(__file__).parent.parent / "custom"
 
 TOP_MENU = "d(isplay) D(efault) m(odify) w(rite) q(uit)? "
 MODIFY_MENU = "d(isplay) g(eometry) m(isc) p(artitions) q(uit)? "
@@ -157,31 +161,37 @@ def extract_usr_src(console: Console) -> None:
     console.halt()
 
 
+def install_kernel(console: Console, name: str, source_dir: Path) -> None:
+    """Builds and installs the kernel configured by files in source_dir."""
+    console.copy_local_file(
+        source_dir / name, f"/sys/conf/{name}", "root", "wheel", "0644"
+    )
+    console.shell("cd /sys/conf")
+    console.shell(f"./config {name}")
+    console.shell(f"cd ../{name}")
+    console.copy_local_file(
+        source_dir / f"{name}.Makefile", "Makefile", "root", "wheel", "0644"
+    )
+    console.shell("make", timeout=LONG_TIMEOUT_SECONDS)
+    console.shell("make install")
+
+
 def build_kernel(console: Console) -> None:
     console.boot_to_multiuser()
     console.shell(f"hostname {config.HOSTNAME}")
     console.set_clock()
 
-    console.copy_custom_file(
-        "MURGATROID", "/sys/conf/MURGATROID", "root", "wheel", "0644"
-    )
-    console.shell("cd /sys/conf")
-    console.shell("./config MURGATROID")
-    console.shell("cd ../MURGATROID")
-    console.copy_custom_file("MURGATROID.Makefile", "Makefile", "root", "wheel", "0644")
-    console.shell("make", timeout=LONG_TIMEOUT_SECONDS)
-
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")
-    console.shell("make install")
+    install_kernel(console, "MURGATROID", CUSTOM_DIR)
 
-    console.copy_custom_file(
-        "MAKEDEV.local", "/dev/MAKEDEV.local", "root", "wheel", "0555"
+    console.copy_local_file(
+        CUSTOM_DIR / "MAKEDEV.local", "/dev/MAKEDEV.local", "root", "wheel", "0555"
     )
     console.shell("cd /dev")
     for target in ("std", "pty", "local", "lp0"):
         console.shell(f"./MAKEDEV {target}")
 
-    console.copy_custom_file("dtab", "/etc/dtab", "root", "wheel", "0644")
+    console.copy_local_file(CUSTOM_DIR / "dtab", "/etc/dtab", "root", "wheel", "0644")
     console.shell("sync")
     console.halt()

@@ -2,6 +2,7 @@
 
 from bsdbuild import config
 from bsdbuild.console import Console
+from bsdbuild.steps import CUSTOM_DIR
 
 USER_NAME = "ch"
 USER_HOME = f"/usr/{USER_NAME}"
@@ -42,16 +43,20 @@ def customize(console: Console) -> None:
     console.shell("rm /toyset")
     console.shell("rm /etc/dtab.save")
 
-    console.copy_custom_file("rc", "/etc/rc", "root", "wheel", "0644")
-    console.copy_custom_file("rc.local", "/etc/rc.local", "root", "wheel", "0755")
+    console.copy_local_file(CUSTOM_DIR / "rc", "/etc/rc", "root", "wheel", "0644")
+    console.copy_local_file(
+        CUSTOM_DIR / "rc.local", "/etc/rc.local", "root", "wheel", "0755"
+    )
 
     for name in ("hosts", "networks", "netstart", "ntp.conf", "resolv.conf"):
-        console.copy_custom_file(name, f"/etc/{name}", "root", "wheel", "0644")
+        console.copy_local_file(
+            CUSTOM_DIR / name, f"/etc/{name}", "root", "wheel", "0644"
+        )
     console.shell("mv /etc/inetd.conf /etc/inetd.conf.wrappers")
     console.shell("mv /etc/inetd.conf.nowrappers /etc/inetd.conf")
     console.write_file("/etc/hosts.equiv", b"", "root", "wheel", "0600")
 
-    console.copy_custom_file("ttys", "/etc/ttys", "root", "wheel", "0644")
+    console.copy_local_file(CUSTOM_DIR / "ttys", "/etc/ttys", "root", "wheel", "0644")
 
     _add_user(console)
 

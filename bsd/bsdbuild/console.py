@@ -14,7 +14,6 @@ import pexpect
 
 SIMULATOR = "pdp11"
 SIMH_CONFIG = Path(__file__).parent.parent / "simh.ini"
-CUSTOM_DIR = Path(__file__).parent.parent / "custom"
 
 SHELL_PROMPT = "# "
 SIM_PROMPT = "sim> "
@@ -172,11 +171,11 @@ class Console:
         self.shell(f'test `wc -c < "{path}"` -eq {len(data)}')
         self._set_ownership(path, owner, group, mode)
 
-    def copy_custom_file(
-        self, name: str, path: str, owner: str, group: str, mode: str
+    def copy_local_file(
+        self, local_path: Path, path: str, owner: str, group: str, mode: str
     ) -> None:
-        """Copies a file from the custom directory to path on the guest."""
-        self.write_file(path, (CUSTOM_DIR / name).read_bytes(), owner, group, mode)
+        """Copies a file from the host to path on the guest."""
+        self.write_file(path, local_path.read_bytes(), owner, group, mode)
 
     def set_clock(self) -> None:
         now = time.strftime("%y%m%d%H%M", time.gmtime())
