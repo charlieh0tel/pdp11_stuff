@@ -4,6 +4,8 @@ from bsdbuild import config
 from bsdbuild.console import Console
 from bsdbuild.steps import CUSTOM_DIR
 
+LABEL = "MURGATROID"
+LABEL_FILE = "/tmp/label"
 USER_NAME = "ch"
 USER_HOME = f"/usr/{USER_NAME}"
 HASH_SOURCE = "/tmp/hash.c"
@@ -33,10 +35,19 @@ def _add_user(console: Console) -> None:
     console.shell(f"chown {USER_NAME} {USER_HOME}")
 
 
+def _relabel_disk(console: Console) -> None:
+    console.shell(f"disklabel {config.ROOT_DISK} > {LABEL_FILE}")
+    console.shell(f"sed 's/^label: .*/label: {LABEL}/' {LABEL_FILE} > {LABEL_FILE}.new")
+    console.shell(f"disklabel -R {config.ROOT_DISK} {LABEL_FILE}.new")
+    console.shell(f"rm {LABEL_FILE} {LABEL_FILE}.new")
+
+
 def customize(console: Console) -> None:
     console.boot_to_multiuser()
     console.shell(f"hostname {config.HOSTNAME}")
     console.set_clock()
+
+    _relabel_disk(console)
 
     console.shell("rm -f /*.core")
     console.shell("rm /disklabel")

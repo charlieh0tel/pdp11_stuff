@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-LABEL = "MURGATROID"
+LABEL = "2BSD11"
 HOSTNAME = "pdp1153.murgatroid.com"
 
 CYLINDERS = 3099
