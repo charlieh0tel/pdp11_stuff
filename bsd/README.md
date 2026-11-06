@@ -55,6 +55,13 @@ networking such as Open SIMH:
     pdp11 nat.ini IMAGE 2323
     telnet localhost 2323
 
+## CI
+
+`.github/workflows/bsd.yml` runs `make check`, builds both images, runs
+`make smoke` on a pinned Open SIMH, and keeps the `make release` output as a
+workflow artifact.  A pushed `bsd-pl*` tag publishes that output, which holds
+only the default image, as a GitHub release.
+
 ## Source
 
 Tape: <https://www.tuhs.org/Archive/Distributions/UCB/2BSD/>, in the
