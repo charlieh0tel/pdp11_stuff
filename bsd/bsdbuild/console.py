@@ -99,6 +99,9 @@ class Console:
 
     def boot_to_multiuser(self) -> None:
         self.boot_to_single_user("rq0")
+        self.continue_to_multiuser()
+
+    def continue_to_multiuser(self) -> None:
         self.send(CONTROL_D)
         self.answer(LOGIN_PROMPT, "root", LONG_TIMEOUT_SECONDS)
         self.expect(SHELL_PROMPT)

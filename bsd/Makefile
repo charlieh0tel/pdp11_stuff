@@ -5,20 +5,23 @@ PATCHLEVEL := 457
 DIST := 2.11BSD_patch$(PATCHLEVEL)
 TAPE := $(DIST).tape0
 DISK := $(DIST)-root.ra92
+DEFAULT_DISK := $(DIST)-default.ra92
 
 stage = $(DIST).stage$(1).ra92
 
 BUILD_SOURCES := simh.ini bsdbuild/__main__.py bsdbuild/config.py \
 	bsdbuild/console.py
 BASE_SOURCES := $(BUILD_SOURCES) bsdbuild/steps.py
-KERNEL_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile \
-	MAKEDEV.local dtab)
-SITE_FILES := $(addprefix custom/,rc rc.local hosts networks netstart \
-	ntp.conf resolv.conf ttys)
+DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
+	hosts netstart)
+SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
+	rc.local hosts networks netstart ntp.conf resolv.conf ttys)
 
-.PHONY: all run check clean clean-images
+.PHONY: all default run run-default check clean clean-images
 
 all: $(DISK)
+
+default: $(DEFAULT_DISK)
 
 $(TAPE):
 	./fetch.sh $(PATCHLEVEL)
@@ -29,8 +32,8 @@ $(call stage,2): $(call stage,1) $(BASE_SOURCES)
 $(call stage,3): $(call stage,2) $(BASE_SOURCES)
 $(call stage,4): $(call stage,3) $(BASE_SOURCES)
 $(call stage,5): $(call stage,4) $(BASE_SOURCES)
-$(call stage,6): $(call stage,5) $(BASE_SOURCES) $(KERNEL_FILES)
-$(call stage,7): $(call stage,6) $(BUILD_SOURCES) bsdbuild/customize.py \
+$(call stage,6): $(call stage,5) $(BASE_SOURCES) $(DEFAULT_FILES)
+$(call stage,7): $(call stage,6) $(BASE_SOURCES) bsdbuild/customize.py \
 	$(SITE_FILES)
 
 $(call stage,%): | $(TAPE)
@@ -42,8 +45,14 @@ $(call stage,%): | $(TAPE)
 $(DISK): $(call stage,7)
 	cp --sparse=always $< $@
 
+$(DEFAULT_DISK): $(call stage,6)
+	cp --sparse=always $< $@
+
 run: $(DISK)
 	pdp11 simh.ini $(TAPE) $(DISK)
+
+run-default: $(DEFAULT_DISK)
+	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
 
 prlabel: prlabel.cc disklabel.h
 	c++ -std=c++17 -Wall -Wpedantic -o prlabel prlabel.cc
@@ -59,4 +68,4 @@ clean:
 	rm -f prlabel
 
 clean-images:
-	rm -f $(DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
+	rm -f $(DISK) $(DEFAULT_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp

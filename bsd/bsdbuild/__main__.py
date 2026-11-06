@@ -17,7 +17,7 @@ STEPS = (
     steps.build_usr,
     steps.check_root,
     steps.extract_usr_src,
-    steps.build_kernel,
+    steps.build_default,
     customize,
 )
 FIRST_STEP = 0

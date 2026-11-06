@@ -1,7 +1,7 @@
 # 2.11BSD disk image
 
-Builds a customized 2.11BSD RA92 disk image from the distribution tape
-by driving the SIMH console.
+Builds 2.11BSD RA92 disk images from the distribution tape by driving the
+SIMH console: a default image and, from it, a customized site image.
 
 Requires `make`, `uv`, `pdp11` (SIMH), `curl`, `bunzip2`.  `prlabel` also
 requires a C++17 compiler and Boost.
@@ -10,8 +10,10 @@ requires a C++17 compiler and Boost.
 
 | Target | Result |
 |---|---|
-| `make` | Fetches the tape if needed and builds the disk image |
-| `make run` | Boots the disk image in SIMH |
+| `make` | Fetches the tape if needed and builds the site image |
+| `make default` | Builds only the default image |
+| `make run` | Boots the site image in SIMH |
+| `make run-default` | Boots the default image in SIMH |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `prlabel` |
@@ -22,7 +24,7 @@ requires a C++17 compiler and Boost.
 Each step produces a stage image from the previous one.  Make reruns a
 step when its image is older than its prerequisites.
 
-| Stage | Step | Code | Files in `custom/` |
+| Stage | Step | Code | Files |
 |---|---|---|---|
 | 0 | Writes the disk label | `steps.py` | |
 | 1 | Restores root from tape | `steps.py` | |
@@ -30,10 +32,20 @@ step when its image is older than its prerequisites.
 | 3 | Creates `/usr` and extracts it and the kernel source | `steps.py` | |
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
-| 6 | Builds the `MURGATROID` kernel and device nodes | `steps.py` | `MURGATROID`, `MURGATROID.Makefile`, `MAKEDEV.local`, `dtab` |
-| 7 | Applies the site configuration | `customize.py` | `rc`, `rc.local`, `hosts`, `networks`, `netstart`, `ntp.conf`, `resolv.conf`, `ttys` |
+| 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
+| 7 | Applies the site label, kernel and configuration | `customize.py` | `custom/` |
 
-`custom/orig/` holds the distribution's versions of the files in `custom/`.
+`custom/orig/` holds the distribution's versions of files in `defaults/`
+and `custom/`.
+
+## Default image
+
+| Item | Value |
+|---|---|
+| Disk label | `2BSD11` |
+| Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
+| Login | `root`, no password |
+| Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network) |
 
 ## Source
 

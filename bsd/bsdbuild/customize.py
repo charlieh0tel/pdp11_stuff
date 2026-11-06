@@ -1,9 +1,13 @@
 """The last build step: site configuration."""
 
+from pathlib import Path
+
 from bsdbuild import config
 from bsdbuild.console import Console
-from bsdbuild.steps import CUSTOM_DIR
+from bsdbuild.steps import install_kernel
 
+CUSTOM_DIR = Path(__file__).parent.parent / "custom"
+HOSTNAME = "pdp1153.murgatroid.com"
 LABEL = "MURGATROID"
 LABEL_FILE = "/tmp/label"
 USER_NAME = "ch"
@@ -43,16 +47,16 @@ def _relabel_disk(console: Console) -> None:
 
 
 def customize(console: Console) -> None:
-    console.boot_to_multiuser()
-    console.shell(f"hostname {config.HOSTNAME}")
+    console.boot_to_single_user("rq0")
+    # The disk is busy once the system is multiuser.
+    _relabel_disk(console)
+    console.continue_to_multiuser()
+
+    console.shell(f"hostname {HOSTNAME}")
     console.set_clock()
 
-    _relabel_disk(console)
-
-    console.shell("rm -f /*.core")
-    console.shell("rm /disklabel")
-    console.shell("rm /toyset")
-    console.shell("rm /etc/dtab.save")
+    install_kernel(console, "MURGATROID", CUSTOM_DIR)
+    console.copy_local_file(CUSTOM_DIR / "dtab", "/etc/dtab", "root", "wheel", "0644")
 
     console.copy_local_file(CUSTOM_DIR / "rc", "/etc/rc", "root", "wheel", "0644")
     console.copy_local_file(
@@ -63,8 +67,6 @@ def customize(console: Console) -> None:
         console.copy_local_file(
             CUSTOM_DIR / name, f"/etc/{name}", "root", "wheel", "0644"
         )
-    console.shell("mv /etc/inetd.conf /etc/inetd.conf.wrappers")
-    console.shell("mv /etc/inetd.conf.nowrappers /etc/inetd.conf")
     console.write_file("/etc/hosts.equiv", b"", "root", "wheel", "0600")
 
     console.copy_local_file(CUSTOM_DIR / "ttys", "/etc/ttys", "root", "wheel", "0644")

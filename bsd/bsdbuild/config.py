@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 
 LABEL = "2BSD11"
-HOSTNAME = "pdp1153.murgatroid.com"
+HOSTNAME = "pdp11"
 
 CYLINDERS = 3099
 SECTORS_PER_CYLINDER = 73 * 13

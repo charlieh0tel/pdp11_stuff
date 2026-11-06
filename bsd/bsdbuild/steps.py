@@ -5,7 +5,7 @@ from pathlib import Path
 from bsdbuild import config
 from bsdbuild.console import BOOT_PROMPT, LONG_TIMEOUT_SECONDS, Console
 
-CUSTOM_DIR = Path(__file__).parent.parent / "custom"
+DEFAULTS_DIR = Path(__file__).parent.parent / "defaults"
 
 TOP_MENU = "d(isplay) D(efault) m(odify) w(rite) q(uit)? "
 MODIFY_MENU = "d(isplay) g(eometry) m(isc) p(artitions) q(uit)? "
@@ -176,22 +176,33 @@ def install_kernel(console: Console, name: str, source_dir: Path) -> None:
     console.shell("make install")
 
 
-def build_kernel(console: Console) -> None:
+def build_default(console: Console) -> None:
     console.boot_to_multiuser()
     console.shell(f"hostname {config.HOSTNAME}")
     console.set_clock()
 
+    console.shell("rm -f /*.core")
+    console.shell("rm /disklabel")
+    console.shell("rm /toyset")
+    console.shell("rm /etc/dtab.save")
+
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")
-    install_kernel(console, "MURGATROID", CUSTOM_DIR)
+    install_kernel(console, "DEFAULT", DEFAULTS_DIR)
 
     console.copy_local_file(
-        CUSTOM_DIR / "MAKEDEV.local", "/dev/MAKEDEV.local", "root", "wheel", "0555"
+        DEFAULTS_DIR / "MAKEDEV.local", "/dev/MAKEDEV.local", "root", "wheel", "0555"
     )
     console.shell("cd /dev")
     for target in ("std", "pty", "local", "lp0"):
         console.shell(f"./MAKEDEV {target}")
 
-    console.copy_local_file(CUSTOM_DIR / "dtab", "/etc/dtab", "root", "wheel", "0644")
+    for name in ("hosts", "netstart"):
+        console.copy_local_file(
+            DEFAULTS_DIR / name, f"/etc/{name}", "root", "wheel", "0644"
+        )
+    console.shell("mv /etc/inetd.conf /etc/inetd.conf.wrappers")
+    console.shell("mv /etc/inetd.conf.nowrappers /etc/inetd.conf")
+
     console.shell("sync")
     console.halt()
