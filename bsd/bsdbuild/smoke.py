@@ -7,7 +7,7 @@ from pathlib import Path
 from bsdbuild import config
 from bsdbuild.console import LOGIN_PROMPT, SHELL_PROMPT, ConsoleError, spawned
 
-CONFIG = Path(__file__).parent.parent / "smoke.ini"
+CONFIG = Path(__file__).parent.parent / "nat.ini"
 TELNET_HOST = "127.0.0.1"
 
 

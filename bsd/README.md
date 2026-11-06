@@ -14,6 +14,7 @@ requires a C++17 compiler and Boost.
 | `make default` | Builds only the default image |
 | `make run` | Boots the site image in SIMH |
 | `make run-default` | Boots the default image in SIMH |
+| `make release` | Packages the default image, `nat.ini` and the licenses in `release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet; set `SMOKE_SIMULATOR` to a simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
@@ -48,7 +49,16 @@ and `custom/`.
 | Login | `root`, no password |
 | Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network) |
 
+To boot it with telnet on host port 2323, using a simulator with NAT
+networking such as Open SIMH:
+
+    pdp11 nat.ini IMAGE 2323
+    telnet localhost 2323
+
 ## Source
 
 Tape: <https://www.tuhs.org/Archive/Distributions/UCB/2BSD/>, in the
 directory for the `PATCHLEVEL` set in the `Makefile`.
+
+Licenses: `licenses/`, from the w11 project's 2.11BSD kit
+(`retro11.de/data/oc_w11/oskits/211bsd_rpset.tgz`).

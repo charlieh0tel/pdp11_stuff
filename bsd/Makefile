@@ -23,7 +23,7 @@ DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local hosts networks netstart ntp.conf resolv.conf ttys)
 
-.PHONY: all default run run-default smoke check clean clean-images
+.PHONY: all default run run-default release smoke check clean clean-images
 
 all: $(DISK)
 
@@ -60,6 +60,11 @@ run: $(DISK)
 run-default: $(DEFAULT_DISK)
 	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
 
+release: $(DEFAULT_DISK)
+	mkdir -p release
+	xz --threads=0 -9 --stdout $(DEFAULT_DISK) > release/$(DEFAULT_DISK).xz
+	cp nat.ini licenses/* release/
+
 smoke: $(DEFAULT_DISK)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
 	uv run python -m bsdbuild.smoke $(SMOKE_SIMULATOR) $(SMOKE_DISK) $(SMOKE_PORT)
@@ -80,3 +85,4 @@ clean:
 
 clean-images:
 	rm -f $(DISK) $(DEFAULT_DISK) $(SMOKE_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
+	rm -rf release
