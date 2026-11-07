@@ -1,4 +1,4 @@
-"""The last build step: site configuration."""
+"""The site build step: configuration that the site's machines share."""
 
 from pathlib import Path
 
@@ -7,7 +7,6 @@ from bsdbuild.console import Console
 from bsdbuild.steps import install_kernel
 
 CUSTOM_DIR = Path(__file__).parent.parent / "custom"
-HOSTNAME = "pdp1153.murgatroid.com"
 LABEL = "MURGATROID"
 LABEL_FILE = "/tmp/label"
 USER_NAME = "ch"
@@ -52,7 +51,6 @@ def customize(console: Console) -> None:
     _relabel_disk(console)
     console.continue_to_multiuser()
 
-    console.shell(f"hostname {HOSTNAME}")
     console.set_clock()
 
     install_kernel(console, "MURGATROID", CUSTOM_DIR)

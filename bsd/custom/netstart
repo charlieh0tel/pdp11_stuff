@@ -27,7 +27,8 @@ named=NO
 # are bringing up networking.  If your DNS and /etc/hosts disagree ...
 mv /etc/resolv.conf /etc/resolv.conf.keep
 
-hostname=pdp1153.murgatroid.com
+# The build sets this for each machine.
+hostname=
 netmask=255.255.0.0
 broadcast=10.0.255.255
 default=10.0.0.254

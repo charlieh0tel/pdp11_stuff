@@ -1,7 +1,9 @@
 # 2.11BSD disk image
 
 Builds 2.11BSD RA92 disk images from the distribution tape by driving the
-SIMH console: a default image and, from it, a customized site image.
+SIMH console: a default image and, from it, a customized image for each
+machine in `MACHINES` in the `Makefile`.  Each machine must be in
+`custom/hosts`.
 
 Requires `make`, `uv`, `pdp11` (SIMH), `curl`, `bunzip2`.  `prlabel` also
 requires a C++17 compiler and Boost.
@@ -10,9 +12,10 @@ requires a C++17 compiler and Boost.
 
 | Target | Result |
 |---|---|
-| `make` | Fetches the tape if needed and builds the site image |
+| `make` | Fetches the tape if needed and builds every machine's image |
+| `make pdp1183` | Builds one machine's image |
 | `make default` | Builds only the default image |
-| `make run` | Boots the site image in SIMH |
+| `make run-pdp1183` | Boots one machine's image in SIMH |
 | `make run-default` | Boots the default image in SIMH |
 | `make release` | Packages the default image, `nat.ini` and the licenses in `release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet; set `SMOKE_SIMULATOR` to a simulator with NAT networking |
@@ -35,7 +38,12 @@ step when its image is older than its prerequisites.
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
-| 7 | Applies the site label, kernel and configuration | `customize.py` | `custom/` |
+| 7 | Applies the site label, kernel and shared configuration | `customize.py` | `custom/` |
+| Machine | Sets `hostname=` in `/etc/netstart` on a copy of stage 7 | `machine.py` | |
+
+The machines share an image except for that line; `netstart` gets a machine's
+address by looking up its name in `/etc/hosts`.  Stage 7 alone has no name,
+and does not bring up the network.
 
 `custom/orig/` holds the distribution's versions of files in `defaults/`
 and `custom/`.
@@ -57,7 +65,7 @@ networking such as Open SIMH:
 
 ## CI
 
-`.github/workflows/bsd.yml` runs `make check`, builds both images, runs
+`.github/workflows/bsd.yml` runs `make check`, builds all the images, runs
 `make smoke` on a pinned Open SIMH, and keeps the `make release` output as a
 workflow artifact.  A pushed `bsd-pl*` tag publishes that output, which holds
 only the default image, as a GitHub release.

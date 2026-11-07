@@ -5,7 +5,10 @@ PATCHLEVEL := 457
 TAPE_SHA256 := dcfb4d30228e441215d8845b2d372695f295445da8141bde308c6f425e6e19ea
 DIST := 2.11BSD_patch$(PATCHLEVEL)
 TAPE := $(DIST).tape0
-DISK := $(DIST)-root.ra92
+MACHINES := pdp1153 pdp1183
+machine_disk = $(DIST)-$(1).ra92
+MACHINE_DISKS := $(foreach machine,$(MACHINES),$(call machine_disk,$(machine)))
+RUN_MACHINES := $(addprefix run-,$(MACHINES))
 DEFAULT_DISK := $(DIST)-default.ra92
 SMOKE_DISK := $(DIST)-smoke.ra92
 
@@ -23,11 +26,14 @@ DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local hosts networks netstart ntp.conf resolv.conf ttys)
 
-.PHONY: all default run run-default release smoke check clean clean-images
+.PHONY: all default $(MACHINES) $(RUN_MACHINES) run-default release smoke check \
+	clean clean-images
 
-all: $(DISK)
+all: $(MACHINES)
 
 default: $(DEFAULT_DISK)
+
+$(MACHINES): %: $(call machine_disk,%)
 
 $(TAPE):
 	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256)
@@ -48,14 +54,18 @@ $(call stage,%): | $(TAPE)
 	uv run python -m bsdbuild $* $(TAPE) $@.tmp
 	mv $@.tmp $@
 
-$(DISK): $(call stage,7)
-	cp --sparse=always $< $@
+$(MACHINE_DISKS): $(call machine_disk,%): $(call stage,7) $(BUILD_SOURCES) \
+	bsdbuild/machine.py | $(TAPE)
+	rm -f $@.tmp
+	cp --sparse=always $(call stage,7) $@.tmp
+	uv run python -m bsdbuild.machine $* $(TAPE) $@.tmp
+	mv $@.tmp $@
 
 $(DEFAULT_DISK): $(call stage,6)
 	cp --sparse=always $< $@
 
-run: $(DISK)
-	pdp11 simh.ini $(TAPE) $(DISK)
+$(RUN_MACHINES): run-%: $(call machine_disk,%)
+	pdp11 simh.ini $(TAPE) $<
 
 run-default: $(DEFAULT_DISK)
 	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
@@ -84,5 +94,5 @@ clean:
 	rm -f prlabel
 
 clean-images:
-	rm -f $(DISK) $(DEFAULT_DISK) $(SMOKE_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
+	rm -f $(MACHINE_DISKS) $(addsuffix .tmp,$(MACHINE_DISKS)) $(DEFAULT_DISK) $(SMOKE_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
 	rm -rf release
