@@ -29,18 +29,18 @@ jobs:
           apt-get update
           apt-get install --yes bzip2 ca-certificates curl gcc git libc6-dev \
             make shellcheck simh telnet xz-utils
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
       - name: Check
         run: make check
       - name: Restore the tape
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: bsd/2.11BSD_patch*.tape0
           key: tape-${{ hashFiles('bsd/Makefile') }}
       - name: Restore Open SIMH
         id: open-simh
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: open-simh/BIN/pdp11
           key: open-simh-${{ env.OPEN_SIMH_COMMIT }}
@@ -59,7 +59,7 @@ jobs:
         run: make smoke NAT_SIMULATOR="$GITHUB_WORKSPACE/open-simh/BIN/pdp11"
       - name: Package the default image
         run: make release
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: default-image
           path: bsd/release/
@@ -72,7 +72,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: default-image
           path: release
