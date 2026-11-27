@@ -1,4 +1,6 @@
 127.0.0.1	localhost.murgatroid.com localhost.arpa localhost
+10.0.0.23	pdp1123.murgatroid.com pdp1123
 10.0.0.53	pdp1153.murgatroid.com pdp1153
 10.0.0.83	pdp1183.murgatroid.com pdp1183
+10.0.0.99	vax.murgatroid.com vax
 10.0.0.239	chronos.murgatroid.com chronos
