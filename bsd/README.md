@@ -18,7 +18,7 @@ requires a C++17 compiler and Boost.
 | `make run-pdp1183` | Boots one machine's image in SIMH |
 | `make run-default` | Boots the default image in SIMH |
 | `make release` | Packages the default image, `nat.ini` and the licenses in `release/` |
-| `make smoke` | Boots a copy of the default image and logs in over telnet; set `SMOKE_SIMULATOR` to a simulator with NAT networking |
+| `make smoke` | Boots a copy of the default image and logs in over telnet; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `prlabel` |

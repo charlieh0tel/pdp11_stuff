@@ -13,8 +13,8 @@ DEFAULT_DISK := $(DIST)-default.ra92
 SMOKE_DISK := $(DIST)-smoke.ra92
 
 # The simulator must support NAT networking, such as Open SIMH's.
-SMOKE_SIMULATOR ?= pdp11
-SMOKE_PORT ?= 2323
+NAT_SIMULATOR ?= pdp11
+NAT_PORT ?= 2323
 
 stage = $(DIST).stage$(1).ra92
 
@@ -77,7 +77,7 @@ release: $(DEFAULT_DISK)
 
 smoke: $(DEFAULT_DISK)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
-	uv run python -m bsdbuild.smoke $(SMOKE_SIMULATOR) $(SMOKE_DISK) $(SMOKE_PORT)
+	uv run python -m bsdbuild.smoke $(NAT_SIMULATOR) $(SMOKE_DISK) $(NAT_PORT)
 	rm -f $(SMOKE_DISK)
 
 prlabel: prlabel.cc disklabel.h
