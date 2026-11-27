@@ -61,7 +61,14 @@ def customize(console: Console) -> None:
         CUSTOM_DIR / "rc.local", "/etc/rc.local", "root", "wheel", "0755"
     )
 
-    for name in ("hosts", "networks", "netstart", "ntp.conf", "resolv.conf"):
+    for name in (
+        "hosts",
+        "hosts.allow",
+        "networks",
+        "netstart",
+        "ntp.conf",
+        "resolv.conf",
+    ):
         console.copy_local_file(
             CUSTOM_DIR / name, f"/etc/{name}", "root", "wheel", "0644"
         )
