@@ -70,6 +70,9 @@ networking such as Open SIMH:
 10.0.0.0/16, gateway 10.0.0.254, and DNS at 10.0.0.240 answered by the host's
 resolver.  No other host on that network, such as `chronos`, is reachable.
 
+A machine's `netstart` looks up its name through DNS at boot.  Without a
+reachable nameserver, as under `make run-pdp1183`, `qe0` gets no address.
+
 ## CI
 
 `.github/workflows/bsd.yml` runs `make check`, builds all the images, runs
