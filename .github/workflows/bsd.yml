@@ -27,8 +27,8 @@ jobs:
         working-directory: /
         run: |
           apt-get update
-          apt-get install --yes bzip2 ca-certificates curl gcc git make \
-            shellcheck simh telnet xz-utils
+          apt-get install --yes bzip2 ca-certificates curl gcc git libc6-dev \
+            make shellcheck simh telnet xz-utils
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - name: Check
