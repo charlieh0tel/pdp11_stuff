@@ -56,7 +56,7 @@ $(call stage,%): | $(TAPE)
 	mv $@.tmp $@
 
 $(MACHINE_DISKS): $(call machine_disk,%): $(call stage,7) $(BUILD_SOURCES) \
-	bsdbuild/machine.py | $(TAPE)
+	bsdbuild/machine.py custom/hosts | $(TAPE)
 	rm -f $@.tmp
 	cp --sparse=always $(call stage,7) $@.tmp
 	uv run python -m bsdbuild.machine $* $(TAPE) $@.tmp

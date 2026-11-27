@@ -40,11 +40,11 @@ step when its image is older than its prerequisites.
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
 | 7 | Applies the site label, kernel and shared configuration | `customize.py` | `custom/` |
-| Machine | Sets `hostname=` in `/etc/netstart` on a copy of stage 7 | `machine.py` | |
+| Machine | Sets `hostname=` and `address=` in `/etc/netstart` on a copy of stage 7 | `machine.py` | `custom/hosts` |
 
-The machines share an image except for that line; `netstart` gets a machine's
-address by looking up its name in `/etc/hosts`.  Stage 7 alone has no name,
-and does not bring up the network.
+The machines share an image except for those lines.  The address is the
+machine's in `custom/hosts`, so bringing up the network needs no name lookup.
+Stage 7 alone has no name or address.
 
 `custom/orig/` holds the distribution's versions of files in `defaults/`
 and `custom/`.
@@ -69,9 +69,6 @@ networking such as Open SIMH:
 `site.ini` attaches the Ethernet to a NAT network that mimics the site LAN:
 10.0.0.0/16, gateway 10.0.0.254, and DNS at 10.0.0.240 answered by the host's
 resolver.  No other host on that network, such as `chronos`, is reachable.
-
-A machine's `netstart` looks up its name through DNS at boot.  Without a
-reachable nameserver, as under `make run-pdp1183`, `qe0` gets no address.
 
 ## CI
 

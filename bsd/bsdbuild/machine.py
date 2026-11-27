@@ -12,23 +12,31 @@ NETSTART = "/etc/netstart"
 NEW_NETSTART = "/tmp/netstart"
 
 
-def host_names(hosts_text: str) -> set[str]:
-    """Returns every name and alias in the text of a hosts file."""
-    names: set[str] = set()
+def host_addresses(hosts_text: str) -> dict[str, str]:
+    """Maps every name and alias in the text of a hosts file to its address.
+
+    The first line naming a host wins, as in the resolver.
+    """
+    addresses: dict[str, str] = {}
     for line in hosts_text.splitlines():
         fields = line.partition("#")[0].split()
-        names.update(fields[1:])
-    return names
+        for name in fields[1:]:
+            addresses.setdefault(name, fields[0])
+    return addresses
 
 
-def _set_name(name: str, tape: Path, disk: Path) -> None:
+def _set_identity(name: str, address: str, tape: Path, disk: Path) -> None:
+    settings = {"hostname": name, "address": address}
     with simulator(tape, disk) as console:
         # Single-user, because this image's netstart has no name to start with.
         console.boot_to_single_user("rq0")
-        console.shell(
-            f"sed 's/^hostname=.*/hostname={name}/' {NETSTART} > {NEW_NETSTART}"
+        expressions = " ".join(
+            f"-e 's/^{variable}=.*/{variable}={value}/'"
+            for variable, value in settings.items()
         )
-        console.shell(f"grep '^hostname={name}$' {NEW_NETSTART}")
+        console.shell(f"sed {expressions} {NETSTART} > {NEW_NETSTART}")
+        for variable, value in settings.items():
+            console.shell(f"grep '^{variable}={value}$' {NEW_NETSTART}")
         # cp keeps the owner and mode of the existing file.
         console.shell(f"cp {NEW_NETSTART} {NETSTART}")
         console.shell(f"rm {NEW_NETSTART}")
@@ -44,13 +52,13 @@ def main() -> int:
     parser.add_argument("disk", type=Path)
     arguments = parser.parse_args()
 
-    # netstart looks its own name up to configure the interface.
-    if arguments.name not in host_names(HOSTS_FILE.read_text()):
+    address = host_addresses(HOSTS_FILE.read_text()).get(arguments.name)
+    if address is None:
         print(f"{arguments.name} is not in {HOSTS_FILE}", file=sys.stderr)
         return 1
 
     try:
-        _set_name(arguments.name, arguments.tape, arguments.disk)
+        _set_identity(arguments.name, address, arguments.tape, arguments.disk)
     except ConsoleError as error:
         print(f"naming {arguments.name} failed: {error}", file=sys.stderr)
         return 1
