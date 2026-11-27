@@ -16,6 +16,7 @@ requires a C++17 compiler and Boost.
 | `make pdp1183` | Builds one machine's image |
 | `make default` | Builds only the default image |
 | `make run-pdp1183` | Boots one machine's image in SIMH |
+| `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT`; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make run-default` | Boots the default image in SIMH |
 | `make release` | Packages the default image, `nat.ini` and the licenses in `release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet; set `NAT_SIMULATOR` to a simulator with NAT networking |
@@ -62,6 +63,12 @@ networking such as Open SIMH:
 
     pdp11 nat.ini IMAGE 2323
     telnet localhost 2323
+
+## Site LAN in SIMH
+
+`site.ini` attaches the Ethernet to a NAT network that mimics the site LAN:
+10.0.0.0/16, gateway 10.0.0.254, and DNS at 10.0.0.240 answered by the host's
+resolver.  No other host on that network, such as `chronos`, is reachable.
 
 ## CI
 

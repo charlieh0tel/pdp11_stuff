@@ -9,6 +9,7 @@ MACHINES := pdp1153 pdp1183
 machine_disk = $(DIST)-$(1).ra92
 MACHINE_DISKS := $(foreach machine,$(MACHINES),$(call machine_disk,$(machine)))
 RUN_MACHINES := $(addprefix run-,$(MACHINES))
+RUN_LAN_MACHINES := $(addprefix run-lan-,$(MACHINES))
 DEFAULT_DISK := $(DIST)-default.ra92
 SMOKE_DISK := $(DIST)-smoke.ra92
 
@@ -26,8 +27,8 @@ DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local hosts networks netstart ntp.conf resolv.conf ttys)
 
-.PHONY: all default $(MACHINES) $(RUN_MACHINES) run-default release smoke check \
-	clean clean-images
+.PHONY: all default $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) run-default \
+	release smoke check clean clean-images
 
 all: $(MACHINES)
 
@@ -66,6 +67,11 @@ $(DEFAULT_DISK): $(call stage,6)
 
 $(RUN_MACHINES): run-%: $(call machine_disk,%)
 	pdp11 simh.ini $(TAPE) $<
+
+# A machine's address is the first field of its line in custom/hosts.
+$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%)
+	$(NAT_SIMULATOR) site.ini $< $(NAT_PORT) \
+		$$(awk '$$NF == "$*" { print $$1 }' custom/hosts)
 
 run-default: $(DEFAULT_DISK)
 	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
