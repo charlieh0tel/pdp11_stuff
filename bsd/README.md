@@ -5,8 +5,9 @@ SIMH console: a default image and, from it, a customized image for each
 machine in `MACHINES` in the `Makefile`.  Each machine must be in
 `custom/hosts`.
 
-Requires `make`, `uv`, `pdp11` (SIMH), `curl`, `bunzip2`.  `prlabel` also
-requires a C++17 compiler and Boost.
+Requires `make`, `uv`, `pdp11` (SIMH), `curl`, `bunzip2`.  `make check`
+also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
+`shellcheck`.  `prlabel` requires a C++17 compiler and Boost.
 
 ## Targets
 
