@@ -18,12 +18,13 @@ requires a C++17 compiler and Boost.
 | `make run-pdp1183` | Boots one machine's image in SIMH |
 | `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT`; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make run-default` | Boots the default image in SIMH |
-| `make release` | Packages the default image, `nat.ini` and the licenses in `release/` |
+| `make sysroot` | Exports the default image's sysroot, for cross-compiling |
+| `make release` | Packages the default image, `nat.ini`, the licenses, the sysroot and `SHA256SUMS` in `release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `prlabel` |
-| `make clean-images` | Removes the disk and stage images |
+| `make clean-images` | Removes the disk and stage images and the sysroot |
 
 ## Build steps
 
@@ -64,6 +65,24 @@ networking such as Open SIMH:
     pdp11 nat.ini IMAGE 2323
     telnet localhost 2323
 
+## Sysroot
+
+`make sysroot` boots a copy of the default image, archives these with
+`tar ch` (following symlinks), and copies the archive to the host over the
+console:
+
+| Path | Kept |
+|---|---|
+| `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a` | All |
+| `usr/include` | `*.h` only; its symlinks lead into the kernel tree, whose sources are left out |
+
+| File | Contents |
+|---|---|
+| `2.11BSD_patch457-sysroot.tar.xz` | The files, plain, sorted, owned by root, with their modes and times |
+| `2.11BSD_patch457-sysroot.sha256` | Each file's SHA-256, in `sha256sum` format |
+
+The same image always gives the same tarball.  Code: `bsdbuild/sysroot.py`.
+
 ## Site LAN in SIMH
 
 `site.ini` attaches the Ethernet to a NAT network that mimics the site LAN:
@@ -74,8 +93,8 @@ resolver.  No other host on that network, such as `chronos`, is reachable.
 
 `.github/workflows/bsd.yml` runs `make check`, builds all the images, runs
 `make smoke` on a pinned Open SIMH, and keeps the `make release` output as a
-workflow artifact.  A pushed `bsd-pl*` tag publishes that output, which holds
-only the default image, as a GitHub release.
+workflow artifact.  A pushed `bsd-pl*` tag publishes that output as a GitHub
+release.
 
 ## Source
 

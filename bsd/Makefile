@@ -12,6 +12,9 @@ RUN_MACHINES := $(addprefix run-,$(MACHINES))
 RUN_LAN_MACHINES := $(addprefix run-lan-,$(MACHINES))
 DEFAULT_DISK := $(DIST)-default.ra92
 SMOKE_DISK := $(DIST)-smoke.ra92
+SYSROOT := $(DIST)-sysroot.tar.xz
+SYSROOT_SUMS := $(DIST)-sysroot.sha256
+SYSROOT_DISK := $(DIST)-sysroot.ra92
 
 # The simulator must support NAT networking, such as Open SIMH's.
 NAT_SIMULATOR ?= pdp11
@@ -27,12 +30,14 @@ DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local hosts hosts.allow networks netstart ntp.conf resolv.conf ttys)
 
-.PHONY: all default $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) run-default \
-	release smoke check clean clean-images
+.PHONY: all default sysroot $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
+	run-default release smoke check clean clean-images
 
 all: $(MACHINES)
 
 default: $(DEFAULT_DISK)
+
+sysroot: $(SYSROOT) $(SYSROOT_SUMS)
 
 $(MACHINES): %: $(call machine_disk,%)
 
@@ -65,6 +70,14 @@ $(MACHINE_DISKS): $(call machine_disk,%): $(call stage,7) $(BUILD_SOURCES) \
 $(DEFAULT_DISK): $(call stage,6)
 	cp --sparse=always $< $@
 
+# Exports from a copy, because booting writes to the disk.
+$(SYSROOT) $(SYSROOT_SUMS) &: $(DEFAULT_DISK) $(BUILD_SOURCES) \
+	bsdbuild/sysroot.py | $(TAPE)
+	cp --sparse=always $(DEFAULT_DISK) $(SYSROOT_DISK)
+	uv run python -m bsdbuild.sysroot $(TAPE) $(SYSROOT_DISK) $(SYSROOT) \
+		$(SYSROOT_SUMS)
+	rm -f $(SYSROOT_DISK)
+
 $(RUN_MACHINES): run-%: $(call machine_disk,%)
 	pdp11 simh.ini $(TAPE) $<
 
@@ -76,10 +89,12 @@ $(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%)
 run-default: $(DEFAULT_DISK)
 	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
 
-release: $(DEFAULT_DISK)
-	mkdir -p release
+release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
+	rm -rf release
+	mkdir release
 	xz --threads=0 -9 --stdout $(DEFAULT_DISK) > release/$(DEFAULT_DISK).xz
-	cp nat.ini licenses/* release/
+	cp nat.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) release/
+	cd release && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
 smoke: $(DEFAULT_DISK)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
@@ -101,4 +116,5 @@ clean:
 
 clean-images:
 	rm -f $(MACHINE_DISKS) $(addsuffix .tmp,$(MACHINE_DISKS)) $(DEFAULT_DISK) $(SMOKE_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
+	rm -f $(SYSROOT) $(SYSROOT_SUMS) $(SYSROOT_DISK) $(addsuffix .tmp,$(SYSROOT) $(SYSROOT_SUMS))
 	rm -rf release

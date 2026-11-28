@@ -1,0 +1,98 @@
+import hashlib
+import io
+import tarfile
+
+import pytest
+
+from bsdbuild.sysroot import BINARIES, read_files, sha256_list, tarball
+
+HEADER = "usr/include/sys/types.h"
+MODE = 0o444
+MTIME = 600000000
+
+
+def _guest_tarball(
+    files: dict[str, bytes], links: dict[str, str] | None = None
+) -> bytes:
+    """Returns a tarball like the guest's: files, then hard links to them."""
+    output = io.BytesIO()
+    with tarfile.open(fileobj=output, mode="w", format=tarfile.USTAR_FORMAT) as tar:
+        directory = tarfile.TarInfo("usr/include")
+        directory.type = tarfile.DIRTYPE
+        tar.addfile(directory)
+        for name, data in files.items():
+            info = tarfile.TarInfo(name)
+            info.size = len(data)
+            info.mode = MODE
+            info.mtime = MTIME
+            tar.addfile(info, io.BytesIO(data))
+        for name, target in (links or {}).items():
+            info = tarfile.TarInfo(name)
+            info.type = tarfile.LNKTYPE
+            info.linkname = target
+            tar.addfile(info)
+    return output.getvalue()
+
+
+def _sysroot_inputs() -> dict[str, bytes]:
+    files = {name: name.encode() for name in BINARIES}
+    files[HEADER] = b"typedef int x;"
+    return files
+
+
+def test_keeps_binaries_and_headers() -> None:
+    files = read_files(_guest_tarball(_sysroot_inputs()))
+    assert sorted(files) == sorted([*BINARIES, HEADER])
+    assert files[HEADER][1] == b"typedef int x;"
+
+
+def test_drops_kernel_sources_and_other_files() -> None:
+    others = (
+        "usr/include/pdp/machdep.c",
+        "usr/include/stand/Makefile",
+        "usr/include/pascal/unixio.i",
+        "lib/libm.a",
+        "usr/lib/libc.h",
+    )
+    inputs = _sysroot_inputs() | {name: b"" for name in others}
+    assert sorted(read_files(_guest_tarball(inputs))) == sorted([*BINARIES, HEADER])
+
+
+def test_hard_link_gets_its_targets_contents() -> None:
+    link = "usr/include/machine/types.h"
+    files = read_files(_guest_tarball(_sysroot_inputs(), {link: HEADER}))
+    assert files[link][1] == files[HEADER][1]
+
+
+def test_missing_binary_is_an_error() -> None:
+    inputs = _sysroot_inputs()
+    del inputs["lib/libc.a"]
+    with pytest.raises(ValueError, match="lib/libc.a"):
+        read_files(_guest_tarball(inputs))
+
+
+def test_missing_headers_are_an_error() -> None:
+    inputs = _sysroot_inputs()
+    del inputs[HEADER]
+    with pytest.raises(ValueError, match="no headers"):
+        read_files(_guest_tarball(inputs))
+
+
+def test_tarball_is_reproducible_and_sorted() -> None:
+    files = read_files(_guest_tarball(_sysroot_inputs()))
+    data = tarball(files)
+    assert data == tarball(files)
+    with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+        members = archive.getmembers()
+    assert [member.name for member in members] == sorted(files)
+    assert all(member.isfile() for member in members)
+    assert {(member.mode, member.mtime, member.uid) for member in members} == {
+        (MODE, MTIME, 0)
+    }
+
+
+def test_sha256_list_is_sha256sum_format() -> None:
+    files = read_files(_guest_tarball(_sysroot_inputs()))
+    lines = sha256_list(files).splitlines()
+    assert lines[0] == f"{hashlib.sha256(b'bin/ld').hexdigest()}  bin/ld"
+    assert [line.split("  ")[1] for line in lines] == sorted(files)
