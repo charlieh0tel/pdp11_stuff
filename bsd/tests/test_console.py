@@ -1,6 +1,7 @@
 import binascii
 import re
 from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import Mock
 
 import pexpect
@@ -12,6 +13,8 @@ from bsdbuild.console import (
     UU_LINE_BYTES,
     Console,
     ConsoleError,
+    bsd_sum,
+    uudecode,
     uuencode,
 )
 
@@ -65,6 +68,28 @@ def test_uuencode_never_ends_a_line_with_space() -> None:
     assert not any(line.endswith(" ") for line in uuencode(b"\x00" * 90, "f"))
 
 
+@pytest.mark.parametrize(
+    "data", [b"", b"x", b"a" * UU_LINE_BYTES, bytes(range(256)) * 3]
+)
+def test_uudecode_reverses_uuencode(data: bytes) -> None:
+    body = "\r\n".join(uuencode(data, "f")[1:-1])
+    assert uudecode(body) == data
+
+
+def test_uudecode_accepts_spaces_for_zeros() -> None:
+    # Old uuencodes write a space where newer ones write a backtick.
+    assert uudecode("#    \n") == b"\x00" * 3
+
+
+# Checksums from coreutils' "sum -r", which uses the same algorithm.
+@pytest.mark.parametrize(
+    ("data", "checksum"),
+    [(b"", 0), (b"a", 97), (b"abc", 16556), (bytes(range(256)) * 4, 2048)],
+)
+def test_bsd_sum_matches_sum(data: bytes, checksum: int) -> None:
+    assert bsd_sum(data) == checksum
+
+
 @pytest.mark.parametrize(("sync", "command"), [(True, "halt\r"), (False, "halt -n\r")])
 def test_halt_syncs_only_when_asked(sync: bool, command: str) -> None:
     child = Mock()
@@ -97,6 +122,18 @@ def test_shell_can_ignore_failure(console: Console) -> None:
 def test_shell_times_out_instead_of_hanging(console: Console) -> None:
     with pytest.raises(ConsoleError, match=re.escape("sleep 5")):
         console.shell("sleep 5", timeout=FAST_TIMEOUT_SECONDS)
+
+
+def test_read_file_returns_the_file(console: Console, tmp_path: Path) -> None:
+    data = bytes(range(256)) * 2
+    path = tmp_path / "data"
+    path.write_bytes(data)
+    assert console.read_file(str(path)) == data
+
+
+def test_read_file_raises_on_a_missing_file(console: Console, tmp_path: Path) -> None:
+    with pytest.raises(ConsoleError):
+        console.read_file(str(tmp_path / "missing"))
 
 
 def test_shell_answers_prompts(console: Console) -> None:

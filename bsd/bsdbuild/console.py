@@ -31,6 +31,16 @@ STATUS_PATTERN = re.compile(r"STATUS=(\d+)=END")
 
 UU_LINE_BYTES = 45
 UU_FILE_MODE = "644"
+# The name read_file asks uuencode to put on its "begin" line; unused.
+UU_REMOTE_NAME = "data"
+UU_BEGIN_PATTERN = re.compile(rf"\nbegin [0-7]+ {UU_REMOTE_NAME}\r?\n")
+UU_END = "\nend"
+# read_file's index of STATUS_PATTERN in what it waits for after the command.
+READ_FAILED = 1
+
+# sum(1)'s BSD checksum: a 16-bit sum that rotates right before each byte.
+SUM_BITS = 16
+SUM_MASK = (1 << SUM_BITS) - 1
 
 
 class ConsoleError(RuntimeError):
@@ -50,6 +60,21 @@ def uuencode(data: bytes, remote_path: str) -> list[str]:
     return [f"begin {UU_FILE_MODE} {remote_path}", *body, "`", "end"]
 
 
+def uudecode(body: str) -> bytes:
+    """Decodes the lines between uuencode's "begin" and "end" lines."""
+    lines = body.replace("\r", "").split("\n")
+    return b"".join(binascii.a2b_uu(line) for line in lines if line)
+
+
+def bsd_sum(data: bytes) -> int:
+    """Returns the checksum that 2.11BSD's sum(1) prints for data."""
+    checksum = 0
+    for byte in data:
+        checksum = (checksum >> 1) | ((checksum & 1) << (SUM_BITS - 1))
+        checksum = (checksum + byte) & SUM_MASK
+    return checksum
+
+
 class Console:
     """A running simulator, from its "sim>" prompt through guest shells."""
 
@@ -57,12 +82,18 @@ class Console:
         self._child = child
 
     def _expect(
-        self, pattern: str | re.Pattern[str], description: str, timeout: float
+        self,
+        pattern: str | re.Pattern[str] | Sequence[re.Pattern[str]],
+        description: str,
+        timeout: float,
     ) -> int:
+        """Waits for pattern, or any of a list, and returns which matched."""
         try:
             if isinstance(pattern, str):
                 return self._child.expect_exact(pattern, timeout=timeout)
-            return self._child.expect(pattern, timeout=timeout)
+            if isinstance(pattern, re.Pattern):
+                return self._child.expect(pattern, timeout=timeout)
+            return self._child.expect([*pattern], timeout=timeout)
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
             raise ConsoleError(
                 f"gave up waiting for {description!r} after {timeout} seconds "
@@ -108,6 +139,10 @@ class Console:
 
     def _wait_for_status(self, command: str, timeout: float) -> int:
         self._expect(STATUS_PATTERN, command, timeout)
+        return self._matched_status(command)
+
+    def _matched_status(self, command: str) -> int:
+        """Returns the status that STATUS_PATTERN just matched."""
         match = self._child.match
         if not isinstance(match, re.Match):
             raise ConsoleError(f"no exit status for {command!r}")
@@ -173,6 +208,40 @@ class Console:
         )
         self.shell(f'test `wc -c < "{path}"` -eq {len(data)}')
         self._set_ownership(path, owner, group, mode)
+
+    @contextlib.contextmanager
+    def _quiet(self) -> Iterator[None]:
+        """Stops echoing the guest's output, such as a file's encoding."""
+        logfile = self._child.logfile_read
+        self._child.logfile_read = None
+        try:
+            yield
+        finally:
+            self._child.logfile_read = logfile
+
+    def read_file(self, path: str) -> bytes:
+        """Reads path from the guest and verifies its size and checksum."""
+        command = f'uuencode "{path}" {UU_REMOTE_NAME}'
+        self.send(f"{command}; {STATUS_COMMAND}\r")
+        with self._quiet():
+            matched = self._expect(
+                [UU_BEGIN_PATTERN, STATUS_PATTERN], command, DEFAULT_TIMEOUT_SECONDS
+            )
+            if matched == READ_FAILED:
+                output = self._child.before
+                status = self._matched_status(command)
+                raise ConsoleError(
+                    f"{command!r} exited with status {status} before encoding; "
+                    f"console showed: {output!r}"
+                )
+            self._expect(UU_END, command, LONG_TIMEOUT_SECONDS)
+            data = uudecode(self._child.before or "")
+        self._raise_unless_zero(
+            command, self._wait_for_status(command, DEFAULT_TIMEOUT_SECONDS)
+        )
+        self.shell(f'test `wc -c < "{path}"` -eq {len(data)}')
+        self.shell(f'set -- `sum "{path}"`; test $1 -eq {bsd_sum(data)}')
+        return data
 
     def copy_local_file(
         self, local_path: Path, path: str, owner: str, group: str, mode: str
