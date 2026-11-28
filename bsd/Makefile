@@ -36,6 +36,7 @@ DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local hosts hosts.allow networks netstart ntp.conf resolv.conf \
 	pacific sendmail.cf ttys)
+DOT_FILES := $(addprefix custom/home/ch/,.login .plan .profile .tcshrc)
 
 .PHONY: all default sysroot $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
 	run-default release smoke prlabel check clean distclean
@@ -60,7 +61,7 @@ $(call stage,4): $(call stage,3) $(BASE_SOURCES)
 $(call stage,5): $(call stage,4) $(BASE_SOURCES)
 $(call stage,6): $(call stage,5) $(BASE_SOURCES) $(DEFAULT_FILES)
 $(call stage,7): $(call stage,6) $(BASE_SOURCES) bsdbuild/customize.py \
-	$(SITE_FILES)
+	$(SITE_FILES) $(DOT_FILES)
 
 $(call stage,%): | $(TAPE)
 	mkdir -p $(@D)

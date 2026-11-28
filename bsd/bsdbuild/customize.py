@@ -11,6 +11,11 @@ LABEL = "MURGATROID"
 LABEL_FILE = "/tmp/label"
 USER_NAME = "ch"
 USER_HOME = f"/usr/{USER_NAME}"
+USER_GROUP = "staff"
+# tcsh is the image's only shell with line editing.
+USER_SHELL = "/bin/tcsh"
+# The user's dot files, installed in USER_HOME.
+DOT_FILES_DIR = CUSTOM_DIR / "home" / USER_NAME
 HASH_SOURCE = "/tmp/hash.c"
 HASH_PROGRAM = "/tmp/hash"
 ALIASES = "/etc/aliases"
@@ -25,7 +30,7 @@ def user_entry(password_hash: str) -> str:
     """Returns the user's line in master.passwd format."""
     return (
         f"{USER_NAME}:{password_hash}:100:10::0:0:"
-        f"Christopher Hoover,,,:{USER_HOME}:/bin/sh"
+        f"Christopher Hoover,,,:{USER_HOME}:{USER_SHELL}"
     )
 
 
@@ -42,6 +47,10 @@ def _add_user(console: Console) -> None:
     console.shell(f"rm {HASH_PROGRAM} {HASH_SOURCE}")
     console.shell(f"mkdir {USER_HOME}")
     console.shell(f"chown {USER_NAME} {USER_HOME}")
+    for dot_file in sorted(DOT_FILES_DIR.iterdir()):
+        console.copy_local_file(
+            dot_file, f"{USER_HOME}/{dot_file.name}", USER_NAME, USER_GROUP, "0644"
+        )
     # Root's mail goes to the user, whose .forward the machine step writes.
     console.shell(f"echo 'root: {USER_NAME}' >> {ALIASES}")
     console.shell("newaliases")

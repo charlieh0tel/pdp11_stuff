@@ -55,6 +55,14 @@ machine's in `custom/hosts`, so bringing up the network needs no name lookup.
 Root is aliased to `ch`, whose `.forward` sends to `ch+NAME@murgatroid.com`.
 Stage 7 alone has no name, address or `.forward`.
 
+## Site user
+
+| Item | Value |
+|---|---|
+| Login | `ch`, password `ch` |
+| Shell | `/bin/tcsh`, the image's only shell with line editing |
+| Dot files | `custom/home/ch/`, installed in `/usr/ch` |
+
 ## Time zone
 
 The site images use US Pacific time.  The distribution's zoneinfo predates
