@@ -7,7 +7,8 @@ machine in `MACHINES` in the `Makefile`.  Each machine must be in
 
 Requires `make`, `uv`, `pdp11` (SIMH), `curl`, `bunzip2`.  `make check`
 also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
-`shellcheck`.  `prlabel` requires a C++17 compiler and Boost.
+`shellcheck`.  `make simh`, and so `run-lan-*` and `smoke`, also require
+`git` and a C compiler.  `prlabel` requires a C++17 compiler and Boost.
 
 ## Targets
 
@@ -17,11 +18,12 @@ also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
 | `make pdp1183` | Builds one machine's image |
 | `make default` | Builds only the default image |
 | `make run-pdp1183` | Boots one machine's image in SIMH |
-| `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT`; set `NAT_SIMULATOR` to a simulator with NAT networking |
+| `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT` |
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
 | `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `build/release/` |
-| `make smoke` | Boots a copy of the default image and logs in over telnet; set `NAT_SIMULATOR` to a simulator with NAT networking |
+| `make smoke` | Boots a copy of the default image and logs in over telnet |
+| `make simh` | Fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `NAT_SIMULATOR` for `run-lan-*` and `smoke`; set `NAT_SIMULATOR` to use another simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `build/` |
@@ -29,8 +31,9 @@ also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
 
 | Directory | Contents |
 |---|---|
-| `dl/` | The tape |
+| `dl/` | The tape and the Open SIMH source |
 | `build/` | The default and machine images, the sysroot, `prlabel` and `release/` |
+| `build/open-simh-COMMIT/` | Open SIMH's `pdp11` |
 | `build/stages/` | The stage images |
 
 ## Build steps
@@ -140,7 +143,7 @@ resolver.  No other host on that network, such as `chronos`, is reachable.
 ## CI
 
 `.github/workflows/bsd.yml` runs `make check`, builds all the images, runs
-`make smoke` on a pinned Open SIMH, and keeps the `make release` output as a
+`make smoke` on the Makefile's Open SIMH, and keeps the `make release` output as a
 workflow artifact.  A pushed `bsd-pl*` tag publishes that output as a GitHub
 release.
 

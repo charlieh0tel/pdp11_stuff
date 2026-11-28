@@ -9,10 +9,6 @@ on:
     tags: ["bsd-pl*"]
   workflow_dispatch:
 
-env:
-  # The commit of Open SIMH used for the telnet smoke test.
-  OPEN_SIMH_COMMIT: 87eb7d5e96f9ce0ee6ac183e20160e5c486b0712
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -33,30 +29,17 @@ jobs:
       - uses: astral-sh/setup-uv@v10.4.0
       - name: Check
         run: make check
-      - name: Restore the tape
+      - name: Restore the downloads and Open SIMH
         uses: actions/cache@v6
         with:
-          path: bsd/dl/
-          key: tape-${{ hashFiles('bsd/Makefile') }}
-      - name: Restore Open SIMH
-        id: open-simh
-        uses: actions/cache@v6
-        with:
-          path: open-simh/BIN/pdp11
-          key: open-simh-${{ env.OPEN_SIMH_COMMIT }}
-      - name: Build Open SIMH
-        if: steps.open-simh.outputs.cache-hit != 'true'
-        working-directory: .
-        run: |
-          git init open-simh
-          git -C open-simh fetch --depth 1 \
-            https://github.com/open-simh/simh.git "$OPEN_SIMH_COMMIT"
-          git -C open-simh checkout FETCH_HEAD
-          make -C open-simh pdp11
+          path: |
+            bsd/dl/
+            bsd/build/open-simh-*/
+          key: downloads-${{ hashFiles('bsd/Makefile') }}
       - name: Build the images
         run: make all default
       - name: Smoke test
-        run: make smoke NAT_SIMULATOR="$GITHUB_WORKSPACE/open-simh/BIN/pdp11"
+        run: make smoke
       - name: Export the sysroot and package the release
         run: make release
       - uses: actions/upload-artifact@v7

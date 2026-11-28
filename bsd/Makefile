@@ -22,9 +22,17 @@ SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
 RELEASE := $(BUILD)/release
 PRLABEL := $(BUILD)/prlabel
 
-# The simulator must support NAT networking, such as Open SIMH's.
-NAT_SIMULATOR ?= pdp11
+# Open SIMH, for NAT networking: fetched at this commit into $(DL) and built
+# into a directory named for the commit, so a new commit rebuilds it.
+OPEN_SIMH_COMMIT := 87eb7d5e96f9ce0ee6ac183e20160e5c486b0712
+OPEN_SIMH_DIR := $(DL)/open-simh
+OPEN_SIMH := $(BUILD)/open-simh-$(OPEN_SIMH_COMMIT)/pdp11
+
+# The simulator must support NAT networking.  Make builds the default.
+NAT_SIMULATOR ?= $(OPEN_SIMH)
 NAT_PORT ?= 2323
+# Open SIMH, if NAT_SIMULATOR is it, so that make builds it first.
+NAT_DEPENDENCIES := $(filter $(OPEN_SIMH),$(NAT_SIMULATOR))
 
 stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
 
@@ -38,7 +46,7 @@ SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	pacific sendmail.cf ttys)
 DOT_FILES := $(addprefix custom/home/ch/,.login .plan .profile .tcshrc)
 
-.PHONY: all default sysroot $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
+.PHONY: all default sysroot simh $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
 	run-default release smoke prlabel check clean distclean
 
 all: $(MACHINES)
@@ -47,11 +55,19 @@ default: $(DEFAULT_DISK)
 
 sysroot: $(SYSROOT) $(SYSROOT_SUMS)
 
+simh: $(OPEN_SIMH)
+
 $(MACHINES): %: $(call machine_disk,%)
 
 $(TAPE):
 	mkdir -p $(@D)
 	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256) $@
+
+$(OPEN_SIMH):
+	./fetch-simh.sh $(OPEN_SIMH_COMMIT) $(OPEN_SIMH_DIR)
+	$(MAKE) -C $(OPEN_SIMH_DIR) pdp11
+	mkdir -p $(@D)
+	cp $(OPEN_SIMH_DIR)/BIN/pdp11 $@
 
 $(call stage,0): $(BASE_SOURCES)
 $(call stage,1): $(call stage,0) $(BASE_SOURCES)
@@ -95,7 +111,7 @@ $(RUN_MACHINES): run-%: $(call machine_disk,%)
 	pdp11 simh.ini $(TAPE) $<
 
 # A machine's address is the first field of its line in custom/hosts.
-$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%)
+$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) | $(NAT_DEPENDENCIES)
 	$(NAT_SIMULATOR) site.ini $< $(NAT_PORT) \
 		$$(awk '$$NF == "$*" { print $$1 }' custom/hosts)
 
@@ -110,7 +126,7 @@ release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 	cp nat.ini test.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) $(RELEASE)/
 	cd $(RELEASE) && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
-smoke: $(DEFAULT_DISK)
+smoke: $(DEFAULT_DISK) | $(NAT_DEPENDENCIES)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
 	uv run python -m bsdbuild.smoke $(NAT_SIMULATOR) $(SMOKE_DISK) $(NAT_PORT)
 	rm -f $(SMOKE_DISK)
@@ -126,7 +142,7 @@ check:
 	uv run ruff check
 	uv run mypy --strict
 	uv run pytest
-	shellcheck fetch.sh
+	shellcheck fetch.sh fetch-simh.sh
 
 clean:
 	rm -rf $(BUILD)
