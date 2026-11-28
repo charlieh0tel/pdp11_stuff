@@ -92,7 +92,7 @@ prlabel: prlabel.cc disklabel.h
 check:
 	uv run ruff format --check
 	uv run ruff check
-	uv run mypy
+	uv run mypy --strict
 	uv run pytest
 	shellcheck fetch.sh
 
