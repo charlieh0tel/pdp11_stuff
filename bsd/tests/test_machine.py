@@ -1,5 +1,5 @@
 from bsdbuild.customize import CUSTOM_DIR
-from bsdbuild.machine import HOSTS_FILE, host_addresses, root_alias
+from bsdbuild.machine import HOSTS_FILE, forward_address, host_addresses
 
 PER_MACHINE_SETTINGS = ("hostname=", "address=")
 
@@ -20,8 +20,8 @@ def test_host_addresses_first_line_wins() -> None:
     assert host_addresses("10.0.0.1 one\n10.0.0.2 one\n") == {"one": "10.0.0.1"}
 
 
-def test_root_alias_tags_the_address_with_the_machine() -> None:
-    assert root_alias("pdp1153") == "root: ch+pdp1153@murgatroid.com"
+def test_forward_address_tags_the_address_with_the_machine() -> None:
+    assert forward_address("pdp1153") == "ch+pdp1153@murgatroid.com"
 
 
 def test_site_hosts_has_both_machines() -> None:

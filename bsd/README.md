@@ -48,12 +48,12 @@ step when its image is older than its prerequisites.
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
 | 7 | Applies the site label, kernel and shared configuration | `customize.py` | `custom/` |
-| Machine | Sets `hostname=` and `address=` in `/etc/netstart`, and root's alias, on a copy of stage 7 | `machine.py` | `custom/hosts` |
+| Machine | Sets `hostname=` and `address=` in `/etc/netstart`, and writes `ch`'s `.forward`, on a copy of stage 7 | `machine.py` | `custom/hosts` |
 
 The machines share an image except for those lines.  The address is the
 machine's in `custom/hosts`, so bringing up the network needs no name lookup.
-Root's mail goes to `ch+NAME@murgatroid.com`.  Stage 7 alone has no name,
-address or root alias.
+Root is aliased to `ch`, whose `.forward` sends to `ch+NAME@murgatroid.com`.
+Stage 7 alone has no name, address or `.forward`.
 
 ## Time zone
 

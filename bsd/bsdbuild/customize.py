@@ -13,6 +13,7 @@ USER_NAME = "ch"
 USER_HOME = f"/usr/{USER_NAME}"
 HASH_SOURCE = "/tmp/hash.c"
 HASH_PROGRAM = "/tmp/hash"
+ALIASES = "/etc/aliases"
 ZONE_SOURCE = "/tmp/pacific"
 ZONE_DIR = "/tmp/zoneinfo"
 # The zone that custom/pacific names, and a change it makes, as zdump shows it.
@@ -41,6 +42,9 @@ def _add_user(console: Console) -> None:
     console.shell(f"rm {HASH_PROGRAM} {HASH_SOURCE}")
     console.shell(f"mkdir {USER_HOME}")
     console.shell(f"chown {USER_NAME} {USER_HOME}")
+    # Root's mail goes to the user, whose .forward the machine step writes.
+    console.shell(f"echo 'root: {USER_NAME}' >> {ALIASES}")
+    console.shell("newaliases")
 
 
 def _set_time_zone(console: Console) -> None:

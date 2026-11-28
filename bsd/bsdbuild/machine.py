@@ -1,6 +1,6 @@
 """Names one machine's copy of the site image: machine NAME TAPE DISK.
 
-It sets the machine's name and address, and where root's mail goes.
+It sets the machine's name and address, and where the user's mail goes.
 """
 
 import argparse
@@ -9,20 +9,18 @@ from pathlib import Path
 
 from bsdbuild import config
 from bsdbuild.console import ConsoleError, simulator
-from bsdbuild.customize import CUSTOM_DIR
+from bsdbuild.customize import CUSTOM_DIR, USER_HOME, USER_NAME
 
 HOSTS_FILE = CUSTOM_DIR / "hosts"
 NETSTART = "/etc/netstart"
 NEW_NETSTART = "/tmp/netstart"
-ALIASES = "/etc/aliases"
-# Root's mail goes to this mailbox, tagged with the machine's name.
-MAIL_USER = "ch"
+FORWARD_FILE = f"{USER_HOME}/.forward"
 MAIL_DOMAIN = "murgatroid.com"
 
 
-def root_alias(name: str) -> str:
-    """Returns the aliases(5) line that sends root's mail off the machine."""
-    return f"root: {MAIL_USER}+{name}@{MAIL_DOMAIN}"
+def forward_address(name: str) -> str:
+    """Returns where the user's mail, and so root's, goes from machine name."""
+    return f"{USER_NAME}+{name}@{MAIL_DOMAIN}"
 
 
 def host_addresses(hosts_text: str) -> dict[str, str]:
@@ -54,10 +52,11 @@ def _set_identity(name: str, address: str, tape: Path, disk: Path) -> None:
         # cp keeps the owner and mode of the existing file.
         console.shell(f"cp {NEW_NETSTART} {NETSTART}")
         console.shell(f"rm {NEW_NETSTART}")
-        console.shell(f"echo '{root_alias(name)}' >> {ALIASES}")
-        # newaliases is on /usr.
+        # The user's home is on /usr.
         console.shell(f"mount /dev/{usr} /usr")
-        console.shell("newaliases")
+        console.shell(f"echo '{forward_address(name)}' > {FORWARD_FILE}")
+        console.shell(f"chown {USER_NAME} {FORWARD_FILE}")
+        console.shell(f"chmod 644 {FORWARD_FILE}")
         console.shell(f"umount /dev/{usr}")
         console.shell("sync")
         console.halt()
