@@ -31,6 +31,12 @@ STATUS_PATTERN = re.compile(r"STATUS=(\d+)=END")
 
 UU_LINE_BYTES = 45
 UU_FILE_MODE = "644"
+# A line's first character is its byte count plus UU_COUNT_BASE, modulo 64, and
+# each UU_BYTES_PER_GROUP bytes take UU_CHARS_PER_GROUP characters.
+UU_COUNT_BASE = ord(" ")
+UU_COUNT_MASK = 0o77
+UU_BYTES_PER_GROUP = 3
+UU_CHARS_PER_GROUP = 4
 # The name read_file asks uuencode to put on its "begin" line; unused.
 UU_REMOTE_NAME = "data"
 UU_BEGIN_PATTERN = re.compile(rf"\nbegin [0-7]+ {UU_REMOTE_NAME}\r?\n")
@@ -60,10 +66,23 @@ def uuencode(data: bytes, remote_path: str) -> list[str]:
     return [f"begin {UU_FILE_MODE} {remote_path}", *body, "`", "end"]
 
 
+def _uu_line_text(line: str) -> str:
+    """Returns line without what follows the characters its count needs.
+
+    2.11BSD's uuencode pads a short last line to a whole group with leftover
+    bytes, which binascii rejects.
+    """
+    count = (ord(line[0]) - UU_COUNT_BASE) & UU_COUNT_MASK
+    return line[
+        : 1
+        + (count * UU_CHARS_PER_GROUP + UU_BYTES_PER_GROUP - 1) // UU_BYTES_PER_GROUP
+    ]
+
+
 def uudecode(body: str) -> bytes:
     """Decodes the lines between uuencode's "begin" and "end" lines."""
     lines = body.replace("\r", "").split("\n")
-    return b"".join(binascii.a2b_uu(line) for line in lines if line)
+    return b"".join(binascii.a2b_uu(_uu_line_text(line)) for line in lines if line)
 
 
 def bsd_sum(data: bytes) -> int:

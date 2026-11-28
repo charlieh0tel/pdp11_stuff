@@ -76,6 +76,13 @@ def test_uudecode_reverses_uuencode(data: bytes) -> None:
     assert uudecode(body) == data
 
 
+def test_uudecode_ignores_padding_after_a_short_line() -> None:
+    # 2.11BSD's uuencode pads to a whole group with leftover bytes: "K" is 43
+    # bytes, which need 58 characters, but the line has 60.
+    line = binascii.b2a_uu(b"a" * 45).decode("ascii").rstrip("\n")
+    assert uudecode("K" + line[1:]) == b"a" * 43
+
+
 def test_uudecode_accepts_spaces_for_zeros() -> None:
     # Old uuencodes write a space where newer ones write a backtick.
     assert uudecode("#    \n") == b"\x00" * 3
