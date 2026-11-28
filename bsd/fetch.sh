@@ -38,4 +38,4 @@ main() {
   mv "${TMP}" "${OUT}"
 }
 
-main
+main "$@"
