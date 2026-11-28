@@ -57,7 +57,7 @@ def write_label(console: Console) -> None:
     console.respond(MISC_MENU, "q")
     console.respond(MODIFY_MENU, "d")
 
-    for partition in (config.ROOT, config.SWAP, config.WHOLE, config.USR):
+    for partition in config.PARTITIONS:
         _set_partition(console, partition)
 
     console.respond(MODIFY_MENU, "q")
@@ -132,12 +132,9 @@ def build_usr(console: Console) -> None:
     )
     console.shell(f"mount /dev/{usr} /usr")
 
-    fstab = (
-        f"/dev/{config.ROOT.device}\t\t/\tufs\trw\t1\t1\n"
-        f"/dev/{config.SWAP.device}\t\tnone\tswap\tsw\t0\t0\n"
-        f"/dev/{usr}\t\t/usr\tufs\trw\t1\t2\n"
+    console.write_file(
+        "/etc/fstab", config.fstab().encode("ascii"), "root", "wheel", "0644"
     )
-    console.write_file("/etc/fstab", fstab.encode("ascii"), "root", "wheel", "0644")
     console.shell("sync")
     console.halt()
 
