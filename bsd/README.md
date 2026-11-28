@@ -86,7 +86,7 @@ and `custom/`.
 
 | Item | Value |
 |---|---|
-| Disk label | `2BSD11` |
+| Disk label | `2BSD11`; partitions `c` and `d` end one sector before the image does, because the real machines' Emulex UC07 keeps that sector |
 | Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
 | Login | `root`, no password |
 | Root crontab | None; the distribution's runs `ntp -s moe` |

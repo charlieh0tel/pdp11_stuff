@@ -10,6 +10,10 @@ SECTORS_PER_CYLINDER = 73 * 13
 SECTOR_BYTES = 512
 DISK_SECTORS = CYLINDERS * SECTORS_PER_CYLINDER
 DISK_BYTES = DISK_SECTORS * SECTOR_BYTES
+# The Emulex UC07 SCSI adapter on the real machines keeps the image's last
+# sector and reports a unit one sector smaller, so the label stops short of it.
+UC07_RESERVED_SECTORS = 1
+LABEL_SECTORS = DISK_SECTORS - UC07_RESERVED_SECTORS
 
 ROOT_DISK = "ra0"
 ROOT_CYLINDERS = 12
@@ -36,5 +40,5 @@ _usr_start = _root_sectors + _swap_sectors
 
 ROOT = Partition("a", 0, _root_sectors, "2.11BSD")
 SWAP = Partition("b", _root_sectors, _swap_sectors, "swap")
-WHOLE = Partition("c", 0, DISK_SECTORS, "unused")
-USR = Partition("d", _usr_start, DISK_SECTORS - _usr_start, "2.11BSD")
+WHOLE = Partition("c", 0, LABEL_SECTORS, "unused")
+USR = Partition("d", _usr_start, LABEL_SECTORS - _usr_start, "2.11BSD")
