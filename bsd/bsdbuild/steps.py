@@ -19,6 +19,7 @@ TAPE_RESTOR = "ts(0,3)"
 TAPE_ROOT_DUMP = "ts(0,5)"
 STANDALONE_DISK = "ra(0,0)"
 DISK_KERNEL = "ra(0,0,0)unix"
+ROOT_CRONTAB = "/var/cron/tabs/root"
 TAPE_DEVICE = "/dev/rmt12"
 
 # Tape file numbers, counted from the rewound tape.
@@ -185,6 +186,10 @@ def build_default(console: Console) -> None:
     console.shell("rm /disklabel")
     console.shell("rm /toyset")
     console.shell("rm /etc/dtab.save")
+    # The distribution's root crontab runs "ntp -s moe", a host on the network
+    # the distribution was made on.
+    console.shell("crontab -r")
+    console.shell(f"test ! -f {ROOT_CRONTAB}")
 
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")

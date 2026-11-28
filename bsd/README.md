@@ -58,6 +58,7 @@ and `custom/`.
 | Disk label | `2BSD11` |
 | Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
 | Login | `root`, no password |
+| Root crontab | None; the distribution's runs `ntp -s moe` |
 | Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network) |
 
 To boot it with telnet on host port 2323, using a simulator with NAT
