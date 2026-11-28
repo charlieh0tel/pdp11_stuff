@@ -93,7 +93,7 @@ release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 	rm -rf release
 	mkdir release
 	xz --threads=0 -9 --stdout $(DEFAULT_DISK) > release/$(DEFAULT_DISK).xz
-	cp nat.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) release/
+	cp nat.ini test.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) release/
 	cd release && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
 smoke: $(DEFAULT_DISK)

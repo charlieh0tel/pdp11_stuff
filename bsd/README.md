@@ -19,7 +19,7 @@ requires a C++17 compiler and Boost.
 | `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT`; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
-| `make release` | Packages the default image, `nat.ini`, the licenses, the sysroot and `SHA256SUMS` in `release/` |
+| `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
@@ -64,6 +64,22 @@ networking such as Open SIMH:
 
     pdp11 nat.ini IMAGE 2323
     telnet localhost 2323
+
+To boot it with no network, and with a second disk for moving files, using
+any simulator:
+
+    pdp11 test.ini IMAGE TRANSFER
+
+The guest sees `TRANSFER` as `ra1`, read and written as a tar archive on
+`/dev/rra1a`.  SIMH creates it if it doesn't exist.  A new disk has no label,
+so the guest runs `disklabel -W ra1` before writing to it.
+
+| Item | `nat.ini` | `test.ini` |
+|---|---|---|
+| CPU | 11/53, 4 MB, 60 Hz clock | Same |
+| `rq0` | RA92, the image | Same |
+| `rq1` | Disabled | RA92, the transfer disk |
+| Network | DELQA on SIMH's NAT network | None |
 
 ## Sysroot
 

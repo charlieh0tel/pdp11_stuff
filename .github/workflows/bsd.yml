@@ -83,4 +83,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" release/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "$GITHUB_REF_NAME" \
-            --notes "Default 2.11BSD image for SIMH. Log in as root, with no password. To boot it with telnet on host port 2323, decompress the image, then run: pdp11 nat.ini IMAGE 2323. This needs a simulator with NAT networking, such as Open SIMH. The sysroot tarball holds the image's crt0.o, libc.a, libm.a, ld and headers for cross-compiling; its .sha256 file lists each file's hash. SHA256SUMS lists the hash of each asset. See bsd/README.md."
+            --notes "Default 2.11BSD image for SIMH. Log in as root, with no password. To boot it with telnet on host port 2323, decompress the image, then run: pdp11 nat.ini IMAGE 2323. This needs a simulator with NAT networking, such as Open SIMH. test.ini boots it with no network and a second disk for moving files: pdp11 test.ini IMAGE TRANSFER. The sysroot tarball holds the image's crt0.o, libc.a, libm.a, ld and headers for cross-compiling; its .sha256 file lists each file's hash. SHA256SUMS lists the hash of each asset. See bsd/README.md."
