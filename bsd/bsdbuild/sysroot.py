@@ -23,6 +23,10 @@ HEADER_SUFFIX = ".h"
 # On /usr, which has room for it; the root has little.
 GUEST_TARBALL = "/usr/tmp/sysroot.tar"
 OWNER_ID = 0
+# The newest upstream file's time (usr/include/sys/mount.h, patch level 457):
+# 2019-11-18 13:57:12 UTC.  Files that the build generates, such as
+# sys/localopts.h, get this instead of their build time.
+NEWEST_UPSTREAM_MTIME = 1574085432
 XZ_PRESET: Final = 9
 
 
@@ -61,8 +65,9 @@ def read_files(guest_tarball: bytes) -> dict[str, SysrootFile]:
 def tarball(files: Mapping[str, SysrootFile]) -> bytes:
     """Returns the sysroot as an xz tarball of plain files, in path order.
 
-    It keeps each file's mode and modification time, owned by root, so the
-    same files always give the same bytes.
+    It keeps each file's mode and modification time, no later than
+    NEWEST_UPSTREAM_MTIME, owned by root, so every build from the same tape
+    gives the same bytes.
     """
     output = io.BytesIO()
     with tarfile.open(
@@ -73,7 +78,7 @@ def tarball(files: Mapping[str, SysrootFile]) -> bytes:
             info = tarfile.TarInfo(name)
             info.size = len(data)
             info.mode = member.mode
-            info.mtime = member.mtime
+            info.mtime = min(member.mtime, NEWEST_UPSTREAM_MTIME)
             info.uid = info.gid = OWNER_ID
             archive.addfile(info, io.BytesIO(data))
     return output.getvalue()

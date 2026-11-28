@@ -4,7 +4,13 @@ import tarfile
 
 import pytest
 
-from bsdbuild.sysroot import BINARIES, read_files, sha256_list, tarball
+from bsdbuild.sysroot import (
+    BINARIES,
+    NEWEST_UPSTREAM_MTIME,
+    read_files,
+    sha256_list,
+    tarball,
+)
 
 HEADER = "usr/include/sys/types.h"
 MODE = 0o444
@@ -89,6 +95,15 @@ def test_tarball_is_reproducible_and_sorted() -> None:
     assert {(member.mode, member.mtime, member.uid) for member in members} == {
         (MODE, MTIME, 0)
     }
+
+
+def test_tarball_clamps_build_times() -> None:
+    files = read_files(_guest_tarball(_sysroot_inputs()))
+    files[HEADER][0].mtime = NEWEST_UPSTREAM_MTIME + 1
+    with tarfile.open(fileobj=io.BytesIO(tarball(files))) as archive:
+        times = {member.name: member.mtime for member in archive.getmembers()}
+    assert times[HEADER] == NEWEST_UPSTREAM_MTIME
+    assert times["bin/ld"] == MTIME
 
 
 def test_sha256_list_is_sha256sum_format() -> None:
