@@ -13,6 +13,11 @@ USER_NAME = "ch"
 USER_HOME = f"/usr/{USER_NAME}"
 HASH_SOURCE = "/tmp/hash.c"
 HASH_PROGRAM = "/tmp/hash"
+ZONE_SOURCE = "/tmp/pacific"
+ZONE_DIR = "/tmp/zoneinfo"
+# The zone that custom/pacific names, and a change it makes, as zdump shows it.
+ZONE = "US/Pacific"
+ZONE_CHECK = "Sun Mar  8 03:00:00 2026 PDT"
 
 
 def user_entry(password_hash: str) -> str:
@@ -38,6 +43,17 @@ def _add_user(console: Console) -> None:
     console.shell(f"chown {USER_NAME} {USER_HOME}")
 
 
+def _set_time_zone(console: Console) -> None:
+    console.copy_local_file(
+        CUSTOM_DIR / "pacific", ZONE_SOURCE, "root", "wheel", "0644"
+    )
+    console.shell(f"zic -d {ZONE_DIR} {ZONE_SOURCE}")
+    console.shell(f"zdump -v {ZONE_DIR}/{ZONE} | grep '{ZONE_CHECK}'")
+    # cp keeps the owner and mode of the existing file.
+    console.shell(f"cp {ZONE_DIR}/{ZONE} /etc/localtime")
+    console.shell(f"rm -r {ZONE_SOURCE} {ZONE_DIR}")
+
+
 def _relabel_disk(console: Console) -> None:
     console.shell(f"disklabel {config.ROOT_DISK} > {LABEL_FILE}")
     console.shell(f"sed 's/^label: .*/label: {LABEL}/' {LABEL_FILE} > {LABEL_FILE}.new")
@@ -52,6 +68,8 @@ def customize(console: Console) -> None:
     console.continue_to_multiuser()
 
     console.set_clock()
+    # Before the kernel build, which stamps the kernel with the local time.
+    _set_time_zone(console)
 
     install_kernel(console, "MURGATROID", CUSTOM_DIR)
     console.copy_local_file(CUSTOM_DIR / "dtab", "/etc/dtab", "root", "wheel", "0644")

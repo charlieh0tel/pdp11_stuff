@@ -55,6 +55,12 @@ machine's in `custom/hosts`, so bringing up the network needs no name lookup.
 Root's mail goes to `ch+NAME@murgatroid.com`.  Stage 7 alone has no name,
 address or root alias.
 
+## Time zone
+
+The site images use US Pacific time.  The distribution's zoneinfo predates
+the daylight saving rules in force since 2007, so `custom/pacific` holds
+those rules and the site step compiles it with `zic` into `/etc/localtime`.
+
 ## Mail
 
 Send only.  `custom/sendmail.cf` is the distribution's with the local domain
