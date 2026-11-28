@@ -240,7 +240,7 @@ class Console:
             command, self._wait_for_status(command, DEFAULT_TIMEOUT_SECONDS)
         )
         self.shell(f'test `wc -c < "{path}"` -eq {len(data)}')
-        self.shell(f'set -- `sum "{path}"`; test $1 -eq {bsd_sum(data)}')
+        self.shell(f"test `sum \"{path}\" | awk '{{ print $1 }}'` -eq {bsd_sum(data)}")
         return data
 
     def copy_local_file(
