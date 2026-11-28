@@ -12,7 +12,6 @@ from pathlib import Path
 
 import pexpect
 
-SIMULATOR = "pdp11"
 SIMH_CONFIG = Path(__file__).parent.parent / "simh.ini"
 
 SHELL_PROMPT = "# "
@@ -303,6 +302,8 @@ def spawned(program: str, arguments: list[str]) -> Iterator[Console]:
         child.close(force=True)
 
 
-def simulator(tape: Path, disk: Path) -> contextlib.AbstractContextManager[Console]:
-    """Starts SIMH with tape and disk attached."""
-    return spawned(SIMULATOR, [str(SIMH_CONFIG), str(tape), str(disk)])
+def simulator(
+    program: str, tape: Path, disk: Path
+) -> contextlib.AbstractContextManager[Console]:
+    """Starts SIMH's pdp11, program, with tape and disk attached."""
+    return spawned(program, [str(SIMH_CONFIG), str(tape), str(disk)])

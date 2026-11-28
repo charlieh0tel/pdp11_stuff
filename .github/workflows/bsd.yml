@@ -12,7 +12,6 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # Provides the same simh package that local builds use.
     container: ubuntu:26.04
     timeout-minutes: 120
     defaults:
@@ -24,7 +23,7 @@ jobs:
         run: |
           apt-get update
           apt-get install --yes bzip2 ca-certificates curl gcc git libc6-dev \
-            make sharutils shellcheck simh telnet xz-utils
+            make sharutils shellcheck telnet xz-utils
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
       - name: Check

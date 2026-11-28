@@ -22,17 +22,18 @@ SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
 RELEASE := $(BUILD)/release
 PRLABEL := $(BUILD)/prlabel
 
-# Open SIMH, for NAT networking: fetched at this commit into $(DL) and built
-# into a directory named for the commit, so a new commit rebuilds it.
+# Open SIMH: fetched at this commit into $(DL) and built into a directory
+# named for the commit, so a new commit rebuilds it.
 OPEN_SIMH_COMMIT := 87eb7d5e96f9ce0ee6ac183e20160e5c486b0712
 OPEN_SIMH_DIR := $(DL)/open-simh
 OPEN_SIMH := $(BUILD)/open-simh-$(OPEN_SIMH_COMMIT)/pdp11
 
-# The simulator must support NAT networking.  Make builds the default.
-NAT_SIMULATOR ?= $(OPEN_SIMH)
+# SIMH's pdp11, for every build and run; run-lan-* and smoke need its NAT
+# networking.  Make builds the default.
+SIMULATOR ?= $(OPEN_SIMH)
 NAT_PORT ?= 2323
-# Open SIMH, if NAT_SIMULATOR is it, so that make builds it first.
-NAT_DEPENDENCIES := $(filter $(OPEN_SIMH),$(NAT_SIMULATOR))
+# Open SIMH, if SIMULATOR is it, so that make builds it first.
+SIMULATOR_DEPENDENCIES := $(filter $(OPEN_SIMH),$(SIMULATOR))
 
 stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
 
@@ -79,19 +80,19 @@ $(call stage,6): $(call stage,5) $(BASE_SOURCES) $(DEFAULT_FILES)
 $(call stage,7): $(call stage,6) $(BASE_SOURCES) bsdbuild/customize.py \
 	$(SITE_FILES) $(DOT_FILES)
 
-$(call stage,%): | $(TAPE)
+$(call stage,%): | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	mkdir -p $(@D)
 	rm -f $@.tmp
 	$(if $(filter %.ra92,$^),cp --sparse=always $(filter %.ra92,$^) $@.tmp)
-	uv run python -m bsdbuild $* $(TAPE) $@.tmp
+	uv run python -m bsdbuild $(SIMULATOR) $* $(TAPE) $@.tmp
 	mv $@.tmp $@
 
 $(MACHINE_DISKS): $(call machine_disk,%): $(call stage,7) $(BUILD_SOURCES) \
-	bsdbuild/machine.py custom/hosts | $(TAPE)
+	bsdbuild/machine.py custom/hosts | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	mkdir -p $(@D)
 	rm -f $@.tmp
 	cp --sparse=always $(call stage,7) $@.tmp
-	uv run python -m bsdbuild.machine $* $(TAPE) $@.tmp
+	uv run python -m bsdbuild.machine $(SIMULATOR) $* $(TAPE) $@.tmp
 	mv $@.tmp $@
 
 $(DEFAULT_DISK): $(call stage,6)
@@ -100,23 +101,23 @@ $(DEFAULT_DISK): $(call stage,6)
 
 # Exports from a copy, because booting writes to the disk.
 $(SYSROOT) $(SYSROOT_SUMS) &: $(DEFAULT_DISK) $(BUILD_SOURCES) \
-	bsdbuild/sysroot.py | $(TAPE)
+	bsdbuild/sysroot.py | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	mkdir -p $(@D)
 	cp --sparse=always $(DEFAULT_DISK) $(SYSROOT_DISK)
-	uv run python -m bsdbuild.sysroot $(TAPE) $(SYSROOT_DISK) $(SYSROOT) \
+	uv run python -m bsdbuild.sysroot $(SIMULATOR) $(TAPE) $(SYSROOT_DISK) $(SYSROOT) \
 		$(SYSROOT_SUMS)
 	rm -f $(SYSROOT_DISK)
 
-$(RUN_MACHINES): run-%: $(call machine_disk,%)
-	pdp11 simh.ini $(TAPE) $<
+$(RUN_MACHINES): run-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
+	$(SIMULATOR) simh.ini $(TAPE) $<
 
 # A machine's address is the first field of its line in custom/hosts.
-$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) | $(NAT_DEPENDENCIES)
-	$(NAT_SIMULATOR) site.ini $< $(NAT_PORT) \
+$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
+	$(SIMULATOR) site.ini $< $(NAT_PORT) \
 		$$(awk '$$NF == "$*" { print $$1 }' custom/hosts)
 
-run-default: $(DEFAULT_DISK)
-	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
+run-default: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
+	$(SIMULATOR) simh.ini $(TAPE) $(DEFAULT_DISK)
 
 release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 	rm -rf $(RELEASE)
@@ -126,9 +127,9 @@ release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 	cp nat.ini test.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) $(RELEASE)/
 	cd $(RELEASE) && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
-smoke: $(DEFAULT_DISK) | $(NAT_DEPENDENCIES)
+smoke: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
-	uv run python -m bsdbuild.smoke $(NAT_SIMULATOR) $(SMOKE_DISK) $(NAT_PORT)
+	uv run python -m bsdbuild.smoke $(SIMULATOR) $(SMOKE_DISK) $(NAT_PORT)
 	rm -f $(SMOKE_DISK)
 
 prlabel: $(PRLABEL)

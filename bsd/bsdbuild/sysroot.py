@@ -1,4 +1,4 @@
-"""Exports a cross-compiling sysroot from an image: sysroot TAPE DISK TARBALL SUMS.
+"""Exports a cross-compiling sysroot: sysroot SIMULATOR TAPE DISK TARBALL SUMS.
 
 The sysroot holds the startup file, libraries and linker that programs for the
 image are built with, and every header under /usr/include, symlinks followed.
@@ -92,10 +92,10 @@ def sha256_list(files: Mapping[str, SysrootFile]) -> str:
     )
 
 
-def _export(tape: Path, disk: Path) -> bytes:
+def _export(program: str, tape: Path, disk: Path) -> bytes:
     usr = config.USR.device
     paths = " ".join((INCLUDE_DIR, *BINARIES))
-    with simulator(tape, disk) as console:
+    with simulator(program, tape, disk) as console:
         console.boot_to_single_user("rq0")
         console.shell(f"mount /dev/{usr} /usr")
         console.shell(
@@ -118,6 +118,7 @@ def _write(path: Path, data: bytes) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("simulator")
     parser.add_argument("tape", type=Path)
     parser.add_argument("disk", type=Path)
     parser.add_argument("tarball", type=Path)
@@ -125,7 +126,7 @@ def main() -> int:
     arguments = parser.parse_args()
 
     try:
-        files = read_files(_export(arguments.tape, arguments.disk))
+        files = read_files(_export(arguments.simulator, arguments.tape, arguments.disk))
     except (ConsoleError, ValueError, tarfile.TarError) as error:
         print(f"exporting the sysroot failed: {error}", file=sys.stderr)
         return 1

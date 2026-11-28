@@ -5,10 +5,9 @@ SIMH console: a default image and, from it, a customized image for each
 machine in `MACHINES` in the `Makefile`.  Each machine must be in
 `custom/hosts`.
 
-Requires `make`, `uv`, `pdp11` (SIMH), `curl`, `bunzip2`.  `make check`
-also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
-`shellcheck`.  `make simh`, and so `run-lan-*` and `smoke`, also require
-`git` and a C compiler.  `prlabel` requires a C++17 compiler and Boost.
+Requires `make`, `uv`, `curl`, `bunzip2`, and, to build Open SIMH, `git`
+and a C compiler.  `make check` also requires `uuencode` and `sum`
+(`sharutils` and `coreutils`) and `shellcheck`.  `prlabel` requires a C++17 compiler and Boost.
 
 ## Targets
 
@@ -23,7 +22,7 @@ also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
 | `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `build/release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet |
-| `make simh` | Fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `NAT_SIMULATOR` for `run-lan-*` and `smoke`; set `NAT_SIMULATOR` to use another simulator with NAT networking |
+| `make simh` | Fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `SIMULATOR` for every build and run; set `SIMULATOR` to use another SIMH `pdp11`, with NAT networking for `run-lan-*` and `smoke` |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `build/` |
@@ -142,9 +141,9 @@ resolver.  No other host on that network, such as `chronos`, is reachable.
 
 ## CI
 
-`.github/workflows/bsd.yml` runs `make check`, builds all the images, runs
-`make smoke` on the Makefile's Open SIMH, and keeps the `make release` output as a
-workflow artifact.  A pushed `bsd-pl*` tag publishes that output as a GitHub
+`.github/workflows/bsd.yml` runs `make check`, builds all the images and
+runs `make smoke` on the Makefile's Open SIMH, and keeps the `make release`
+output as a workflow artifact.  A pushed `bsd-pl*` tag publishes that output as a GitHub
 release.
 
 ## Source

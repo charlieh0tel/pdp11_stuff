@@ -1,4 +1,4 @@
-"""Names one machine's copy of the site image: machine NAME TAPE DISK.
+"""Names one machine's copy of the site image: machine SIMULATOR NAME TAPE DISK.
 
 It sets the machine's name and address, and where the user's mail goes.
 """
@@ -36,10 +36,12 @@ def host_addresses(hosts_text: str) -> dict[str, str]:
     return addresses
 
 
-def _set_identity(name: str, address: str, tape: Path, disk: Path) -> None:
+def _set_identity(
+    program: str, name: str, address: str, tape: Path, disk: Path
+) -> None:
     settings = {"hostname": name, "address": address}
     usr = config.USR.device
-    with simulator(tape, disk) as console:
+    with simulator(program, tape, disk) as console:
         # Single-user, because this image's netstart has no name to start with.
         console.boot_to_single_user("rq0")
         expressions = " ".join(
@@ -65,6 +67,7 @@ def _set_identity(name: str, address: str, tape: Path, disk: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("simulator")
     parser.add_argument("name")
     parser.add_argument("tape", type=Path)
     parser.add_argument("disk", type=Path)
@@ -76,7 +79,9 @@ def main() -> int:
         return 1
 
     try:
-        _set_identity(arguments.name, address, arguments.tape, arguments.disk)
+        _set_identity(
+            arguments.simulator, arguments.name, address, arguments.tape, arguments.disk
+        )
     except ConsoleError as error:
         print(f"naming {arguments.name} failed: {error}", file=sys.stderr)
         return 1
