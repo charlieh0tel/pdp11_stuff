@@ -20,12 +20,18 @@ also requires `uuencode` and `sum` (`sharutils` and `coreutils`) and
 | `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT`; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
-| `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `release/` |
+| `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `build/release/` |
 | `make smoke` | Boots a copy of the default image and logs in over telnet; set `NAT_SIMULATOR` to a simulator with NAT networking |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
-| `make clean` | Removes `prlabel` |
-| `make clean-images` | Removes the disk and stage images and the sysroot |
+| `make clean` | Removes `build/` |
+| `make distclean` | Removes `build/` and `dl/` |
+
+| Directory | Contents |
+|---|---|
+| `dl/` | The tape |
+| `build/` | The default and machine images, the sysroot, `prlabel` and `release/` |
+| `build/stages/` | The stage images |
 
 ## Build steps
 
@@ -104,7 +110,7 @@ console:
 | `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a` | All |
 | `usr/include` | `*.h` only; its symlinks lead into the kernel tree, whose sources are left out |
 
-| File | Contents |
+| File in `build/` | Contents |
 |---|---|
 | `2.11BSD_patch457-sysroot.tar.xz` | The files, plain, sorted, owned by root, with their modes and times; no time is later than the newest upstream file's |
 | `2.11BSD_patch457-sysroot.sha256` | Each file's SHA-256, in `sha256sum` format |

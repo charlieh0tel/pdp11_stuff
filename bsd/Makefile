@@ -4,23 +4,29 @@
 PATCHLEVEL := 457
 TAPE_SHA256 := dcfb4d30228e441215d8845b2d372695f295445da8141bde308c6f425e6e19ea
 DIST := 2.11BSD_patch$(PATCHLEVEL)
-TAPE := $(DIST).tape0
+# Downloads, kept by every clean.
+DL := dl
+# Everything built.
+BUILD := build
+TAPE := $(DL)/$(DIST).tape0
 MACHINES := pdp1153 pdp1183
-machine_disk = $(DIST)-$(1).ra92
+machine_disk = $(BUILD)/$(DIST)-$(1).ra92
 MACHINE_DISKS := $(foreach machine,$(MACHINES),$(call machine_disk,$(machine)))
 RUN_MACHINES := $(addprefix run-,$(MACHINES))
 RUN_LAN_MACHINES := $(addprefix run-lan-,$(MACHINES))
-DEFAULT_DISK := $(DIST)-default.ra92
-SMOKE_DISK := $(DIST)-smoke.ra92
-SYSROOT := $(DIST)-sysroot.tar.xz
-SYSROOT_SUMS := $(DIST)-sysroot.sha256
-SYSROOT_DISK := $(DIST)-sysroot.ra92
+DEFAULT_DISK := $(BUILD)/$(DIST)-default.ra92
+SMOKE_DISK := $(BUILD)/$(DIST)-smoke.ra92
+SYSROOT := $(BUILD)/$(DIST)-sysroot.tar.xz
+SYSROOT_SUMS := $(BUILD)/$(DIST)-sysroot.sha256
+SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
+RELEASE := $(BUILD)/release
+PRLABEL := $(BUILD)/prlabel
 
 # The simulator must support NAT networking, such as Open SIMH's.
 NAT_SIMULATOR ?= pdp11
 NAT_PORT ?= 2323
 
-stage = $(DIST).stage$(1).ra92
+stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
 
 BUILD_SOURCES := simh.ini bsdbuild/__main__.py bsdbuild/config.py \
 	bsdbuild/console.py
@@ -32,7 +38,7 @@ SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	sendmail.cf ttys)
 
 .PHONY: all default sysroot $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
-	run-default release smoke check clean clean-images
+	run-default release smoke prlabel check clean distclean
 
 all: $(MACHINES)
 
@@ -43,7 +49,8 @@ sysroot: $(SYSROOT) $(SYSROOT_SUMS)
 $(MACHINES): %: $(call machine_disk,%)
 
 $(TAPE):
-	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256)
+	mkdir -p $(@D)
+	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256) $@
 
 $(call stage,0): $(BASE_SOURCES)
 $(call stage,1): $(call stage,0) $(BASE_SOURCES)
@@ -56,6 +63,7 @@ $(call stage,7): $(call stage,6) $(BASE_SOURCES) bsdbuild/customize.py \
 	$(SITE_FILES)
 
 $(call stage,%): | $(TAPE)
+	mkdir -p $(@D)
 	rm -f $@.tmp
 	$(if $(filter %.ra92,$^),cp --sparse=always $(filter %.ra92,$^) $@.tmp)
 	uv run python -m bsdbuild $* $(TAPE) $@.tmp
@@ -63,17 +71,20 @@ $(call stage,%): | $(TAPE)
 
 $(MACHINE_DISKS): $(call machine_disk,%): $(call stage,7) $(BUILD_SOURCES) \
 	bsdbuild/machine.py custom/hosts | $(TAPE)
+	mkdir -p $(@D)
 	rm -f $@.tmp
 	cp --sparse=always $(call stage,7) $@.tmp
 	uv run python -m bsdbuild.machine $* $(TAPE) $@.tmp
 	mv $@.tmp $@
 
 $(DEFAULT_DISK): $(call stage,6)
+	mkdir -p $(@D)
 	cp --sparse=always $< $@
 
 # Exports from a copy, because booting writes to the disk.
 $(SYSROOT) $(SYSROOT_SUMS) &: $(DEFAULT_DISK) $(BUILD_SOURCES) \
 	bsdbuild/sysroot.py | $(TAPE)
+	mkdir -p $(@D)
 	cp --sparse=always $(DEFAULT_DISK) $(SYSROOT_DISK)
 	uv run python -m bsdbuild.sysroot $(TAPE) $(SYSROOT_DISK) $(SYSROOT) \
 		$(SYSROOT_SUMS)
@@ -91,19 +102,23 @@ run-default: $(DEFAULT_DISK)
 	pdp11 simh.ini $(TAPE) $(DEFAULT_DISK)
 
 release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
-	rm -rf release
-	mkdir release
-	xz --threads=0 -9 --stdout $(DEFAULT_DISK) > release/$(DEFAULT_DISK).xz
-	cp nat.ini test.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) release/
-	cd release && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
+	rm -rf $(RELEASE)
+	mkdir -p $(RELEASE)
+	xz --threads=0 -9 --stdout $(DEFAULT_DISK) \
+		> $(RELEASE)/$(notdir $(DEFAULT_DISK)).xz
+	cp nat.ini test.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) $(RELEASE)/
+	cd $(RELEASE) && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
 smoke: $(DEFAULT_DISK)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
 	uv run python -m bsdbuild.smoke $(NAT_SIMULATOR) $(SMOKE_DISK) $(NAT_PORT)
 	rm -f $(SMOKE_DISK)
 
-prlabel: prlabel.cc disklabel.h
-	c++ -std=c++17 -Wall -Wpedantic -o prlabel prlabel.cc
+prlabel: $(PRLABEL)
+
+$(PRLABEL): prlabel.cc disklabel.h
+	mkdir -p $(@D)
+	c++ -std=c++17 -Wall -Wpedantic -o $@ prlabel.cc
 
 check:
 	uv run ruff format --check
@@ -113,9 +128,7 @@ check:
 	shellcheck fetch.sh
 
 clean:
-	rm -f prlabel
+	rm -rf $(BUILD)
 
-clean-images:
-	rm -f $(MACHINE_DISKS) $(addsuffix .tmp,$(MACHINE_DISKS)) $(DEFAULT_DISK) $(SMOKE_DISK) $(DIST).stage*.ra92 $(DIST).stage*.ra92.tmp
-	rm -f $(SYSROOT) $(SYSROOT_SUMS) $(SYSROOT_DISK) $(addsuffix .tmp,$(SYSROOT) $(SYSROOT_SUMS))
-	rm -rf release
+distclean: clean
+	rm -rf $(DL)

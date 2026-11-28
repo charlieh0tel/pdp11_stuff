@@ -1,6 +1,5 @@
-prlabel
-2.11BSD_patch*
-/release/
+/build/
+/dl/
 old
 .venv/
 __pycache__/
