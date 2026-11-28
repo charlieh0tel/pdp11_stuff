@@ -8,4 +8,4 @@ PDP-11 odds and ends.
 | `mdrsys/` | EEPROM images and tools for an MRV11-C card from a Mark Document Reader system |
 | `rwg/` | EEPROM images and tools for an MRV11-C card from a Reticon Width Gauge |
 
-Each directory has its own README.  Open items: `BACKLOG.md`.
+Each directory has its own README.
