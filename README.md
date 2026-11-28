@@ -1,6 +1,6 @@
 # pdp11_stuff
 
-PDP-11 odds and ends.
+PDP-11 sundries.
 
 | Directory | Contents |
 |---|---|
