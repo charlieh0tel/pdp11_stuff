@@ -190,6 +190,8 @@ def build_default(console: Console) -> None:
     # the distribution was made on.
     console.shell("crontab -r")
     console.shell(f"test ! -f {ROOT_CRONTAB}")
+    # The hashed host table that mkhosts builds; libc's resolver never reads it.
+    console.shell("rm /etc/hosts.dir /etc/hosts.pag")
 
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")
