@@ -51,6 +51,7 @@
   Truncation (cutting from the end) is OK: `register` can shorten to
   `reg` but not to `rgstr`.  Domain acronyms are fine (`odb`, `lcsc`,
   `bom`, `cpl`).
+- Use typing and mypy (strict).
 
 ## Shell
 
