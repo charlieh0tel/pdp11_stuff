@@ -68,6 +68,7 @@ def customize(console: Console) -> None:
         "netstart",
         "ntp.conf",
         "resolv.conf",
+        "sendmail.cf",
     ):
         console.copy_local_file(
             CUSTOM_DIR / name, f"/etc/{name}", "root", "wheel", "0644"

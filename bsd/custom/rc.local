@@ -12,3 +12,10 @@ ntp -s -f chronos >/dev/console 2>&1
 echo -n "starting ntpd" >/dev/console
 ntpd >/dev/console 2>&1
 echo "." >/dev/console
+
+# Without -bd, sendmail only sends: it runs the queue hourly and accepts no
+# connections.
+echo -n "starting sendmail" >/dev/console
+(cd /usr/spool/mqueue; rm -f lf*)
+/usr/sbin/sendmail -q1h >/dev/console 2>&1
+echo "." >/dev/console

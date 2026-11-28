@@ -1,15 +1,28 @@
-"""Names one machine's copy of the site image: machine NAME TAPE DISK."""
+"""Names one machine's copy of the site image: machine NAME TAPE DISK.
+
+It sets the machine's name and address, and where root's mail goes.
+"""
 
 import argparse
 import sys
 from pathlib import Path
 
+from bsdbuild import config
 from bsdbuild.console import ConsoleError, simulator
 from bsdbuild.customize import CUSTOM_DIR
 
 HOSTS_FILE = CUSTOM_DIR / "hosts"
 NETSTART = "/etc/netstart"
 NEW_NETSTART = "/tmp/netstart"
+ALIASES = "/etc/aliases"
+# Root's mail goes to this mailbox, tagged with the machine's name.
+MAIL_USER = "ch"
+MAIL_DOMAIN = "murgatroid.com"
+
+
+def root_alias(name: str) -> str:
+    """Returns the aliases(5) line that sends root's mail off the machine."""
+    return f"root: {MAIL_USER}+{name}@{MAIL_DOMAIN}"
 
 
 def host_addresses(hosts_text: str) -> dict[str, str]:
@@ -27,6 +40,7 @@ def host_addresses(hosts_text: str) -> dict[str, str]:
 
 def _set_identity(name: str, address: str, tape: Path, disk: Path) -> None:
     settings = {"hostname": name, "address": address}
+    usr = config.USR.device
     with simulator(tape, disk) as console:
         # Single-user, because this image's netstart has no name to start with.
         console.boot_to_single_user("rq0")
@@ -40,6 +54,11 @@ def _set_identity(name: str, address: str, tape: Path, disk: Path) -> None:
         # cp keeps the owner and mode of the existing file.
         console.shell(f"cp {NEW_NETSTART} {NETSTART}")
         console.shell(f"rm {NEW_NETSTART}")
+        console.shell(f"echo '{root_alias(name)}' >> {ALIASES}")
+        # newaliases is on /usr.
+        console.shell(f"mount /dev/{usr} /usr")
+        console.shell("newaliases")
+        console.shell(f"umount /dev/{usr}")
         console.shell("sync")
         console.halt()
         console.quit()

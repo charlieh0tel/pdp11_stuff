@@ -28,7 +28,8 @@ BASE_SOURCES := $(BUILD_SOURCES) bsdbuild/steps.py
 DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 	hosts netstart)
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
-	rc.local hosts hosts.allow networks netstart ntp.conf resolv.conf ttys)
+	rc.local hosts hosts.allow networks netstart ntp.conf resolv.conf \
+	sendmail.cf ttys)
 
 .PHONY: all default sysroot $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
 	run-default release smoke check clean clean-images

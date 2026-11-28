@@ -42,11 +42,20 @@ step when its image is older than its prerequisites.
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
 | 7 | Applies the site label, kernel and shared configuration | `customize.py` | `custom/` |
-| Machine | Sets `hostname=` and `address=` in `/etc/netstart` on a copy of stage 7 | `machine.py` | `custom/hosts` |
+| Machine | Sets `hostname=` and `address=` in `/etc/netstart`, and root's alias, on a copy of stage 7 | `machine.py` | `custom/hosts` |
 
 The machines share an image except for those lines.  The address is the
 machine's in `custom/hosts`, so bringing up the network needs no name lookup.
-Stage 7 alone has no name or address.
+Root's mail goes to `ch+NAME@murgatroid.com`.  Stage 7 alone has no name,
+address or root alias.
+
+## Mail
+
+Send only.  `custom/sendmail.cf` is the distribution's with the local domain
+(`DD`) set to `murgatroid.com` and the relay (`DA`) to `smtp.murgatroid.com`;
+mail to any other host goes to the relay.  `rc.local` starts
+`sendmail -q1h` without `-bd`, so it runs the queue hourly and accepts no
+connections.
 
 `custom/orig/` holds the distribution's versions of files in `defaults/`
 and `custom/`.
