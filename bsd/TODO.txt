@@ -1,3 +1,1 @@
-mkhosts?
 sendmail?
-/tmp partition?
