@@ -153,6 +153,15 @@ console:
 
 Every build from the same tape gives the same tarball.  Code: `bsdbuild/sysroot.py`.
 
+## SIMH configs
+
+| File | Use |
+|---|---|
+| `build.ini` | Build steps and `run-*`; not named `simh.ini`, which Open SIMH runs at startup from the current directory |
+| `nat.ini` | The default image with telnet forwarded to a host port; `smoke` |
+| `site.ini` | A machine's image on a copy of the site LAN; `run-lan-*` |
+| `test.ini` | An image with no network and a transfer disk |
+
 ## Site LAN in SIMH
 
 `site.ini` attaches the Ethernet to a NAT network that mimics the site LAN:

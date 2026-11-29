@@ -59,5 +59,5 @@ def test_fstab() -> None:
 
 def test_simh_configs_match_the_disk_size() -> None:
     line = f"set -L rq0 rauser={config.DISK_SECTORS}\n"
-    for name in ("simh.ini", "nat.ini", "site.ini", "test.ini"):
+    for name in ("build.ini", "nat.ini", "site.ini", "test.ini"):
         assert line in (BSD_DIR / name).read_text(), name

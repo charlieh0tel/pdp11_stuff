@@ -37,7 +37,7 @@ SIMULATOR_DEPENDENCIES := $(filter $(OPEN_SIMH),$(SIMULATOR))
 
 stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
 
-BUILD_SOURCES := simh.ini bsdbuild/__main__.py bsdbuild/config.py \
+BUILD_SOURCES := build.ini bsdbuild/__main__.py bsdbuild/config.py \
 	bsdbuild/console.py
 BASE_SOURCES := $(BUILD_SOURCES) bsdbuild/steps.py
 DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
@@ -109,7 +109,7 @@ $(SYSROOT) $(SYSROOT_SUMS) &: $(DEFAULT_DISK) $(BUILD_SOURCES) \
 	rm -f $(SYSROOT_DISK)
 
 $(RUN_MACHINES): run-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
-	$(SIMULATOR) simh.ini $(TAPE) $<
+	$(SIMULATOR) build.ini $(TAPE) $<
 
 # A machine's address is the first field of its line in custom/hosts.
 $(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
@@ -117,7 +117,7 @@ $(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIE
 		$$(awk '$$NF == "$*" { print $$1 }' custom/hosts)
 
 run-default: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
-	$(SIMULATOR) simh.ini $(TAPE) $(DEFAULT_DISK)
+	$(SIMULATOR) build.ini $(TAPE) $(DEFAULT_DISK)
 
 release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 	rm -rf $(RELEASE)

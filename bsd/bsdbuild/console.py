@@ -12,7 +12,8 @@ from pathlib import Path
 
 import pexpect
 
-SIMH_CONFIG = Path(__file__).parent.parent / "simh.ini"
+# Not simh.ini, which Open SIMH runs at startup from the current directory.
+SIMH_CONFIG = Path(__file__).parent.parent / "build.ini"
 
 SHELL_PROMPT = "# "
 SIM_PROMPT = "sim> "
