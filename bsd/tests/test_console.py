@@ -13,6 +13,7 @@ from bsdbuild.console import (
     UU_LINE_BYTES,
     Console,
     ConsoleError,
+    _ConsoleLog,
     bsd_sum,
     uudecode,
     uuencode,
@@ -129,6 +130,34 @@ def test_shell_can_ignore_failure(console: Console) -> None:
 def test_shell_times_out_instead_of_hanging(console: Console) -> None:
     with pytest.raises(ConsoleError, match=re.escape("sleep 5")):
         console.shell("sleep 5", timeout=FAST_TIMEOUT_SECONDS)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [("coremap: over", "flow, lost 44 clicks at 012605"), ("pa", "nic: swsiz")],
+)
+def test_kernel_trouble_raises_at_once(
+    console: Console, first: str, second: str
+) -> None:
+    # Split inside the trigger phrase, so that only the output matches, not the
+    # shell's echo of the command.
+    message = first + second
+    with pytest.raises(ConsoleError, match=re.escape(repr(message))):
+        console.shell(
+            f"echo '{first}''{second}'; sleep 5", timeout=TEST_TIMEOUT_SECONDS
+        )
+
+
+def test_kernel_trouble_split_between_chunks_raises() -> None:
+    log = _ConsoleLog(None)
+    log.write("text\r\ncoremap: overflow, lo")
+    with pytest.raises(ConsoleError, match="coremap: overflow, lost 6 clicks"):
+        log.write("st 6 clicks at 010745\r\n")
+
+
+def test_quiet_still_scans_for_kernel_trouble(console: Console) -> None:
+    with console._quiet(), pytest.raises(ConsoleError, match="panic: swsiz"):
+        console.shell("echo 'pa''nic: swsiz'; sleep 5", timeout=TEST_TIMEOUT_SECONDS)
 
 
 def test_read_file_returns_the_file(console: Console, tmp_path: Path) -> None:

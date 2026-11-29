@@ -168,7 +168,8 @@ Every build from the same tape gives the same tarball.  Code: `bsdbuild/sysroot.
 disk I/O, the guest's schedule varies from run to run, and stages 5 and 6,
 on the distribution's GENERIC kernel (`MAXUSERS 4`), sometimes print
 `coremap: overflow` and hang.  `nat.ini` and `site.ini` keep it, because
-Open SIMH's NAT networking needs it.
+Open SIMH's NAT networking needs it.  Any build step or smoke test fails at
+once if the guest kernel prints `overflow, lost N clicks` or `panic:`.
 
 ## Site LAN in SIMH
 

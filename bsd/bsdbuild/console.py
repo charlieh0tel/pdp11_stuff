@@ -9,6 +9,7 @@ import sys
 import time
 from collections.abc import Iterable, Iterator, Sequence
 from pathlib import Path
+from typing import Protocol
 
 import pexpect
 
@@ -43,6 +44,15 @@ UU_BEGIN_PATTERN = re.compile(rf"\nbegin [0-7]+ {UU_REMOTE_NAME}\r?\n")
 UU_END = "\nend"
 # read_file's index of STATUS_PATTERN in what it waits for after the command.
 READ_FAILED = 1
+
+# What the guest kernel prints when it loses memory from a full resource map
+# or panics.  Neither can come from uuencoded data, which has no lowercase.
+KERNEL_TROUBLE_PATTERN = re.compile(
+    r"(?:\w+: )?overflow, lost \d+ clicks[^\r\n]*|panic: [^\r\n]*"
+)
+# Output _ConsoleLog keeps from one chunk to the next, so that it finds a
+# message split between chunks; longer than the messages' fixed text.
+KERNEL_TROUBLE_CARRY = 80
 
 # sum(1)'s BSD checksum: a 16-bit sum that rotates right before each byte.
 SUM_BITS = 16
@@ -94,11 +104,45 @@ def bsd_sum(data: bytes) -> int:
     return checksum
 
 
+class _Echo(Protocol):
+    """Where pexpect can copy output: what its own logfile type requires."""
+
+    def write(self, text: str, /) -> object: ...
+
+    def flush(self) -> object: ...
+
+
+class _ConsoleLog:
+    """The guest's output as it arrives: copied to echo, if any, and scanned
+    once for kernel trouble, which raises ConsoleError at once."""
+
+    def __init__(self, echo: _Echo | None) -> None:
+        self.echo = echo
+        self._carry = ""
+
+    def write(self, text: str) -> None:
+        if self.echo is not None:
+            self.echo.write(text)
+        window = self._carry + text
+        self._carry = window[-KERNEL_TROUBLE_CARRY:]
+        match = KERNEL_TROUBLE_PATTERN.search(window)
+        if match:
+            self._carry = ""
+            raise ConsoleError(f"the guest kernel reported {match.group(0)!r}")
+
+    def flush(self) -> None:
+        if self.echo is not None:
+            self.echo.flush()
+
+
 class Console:
     """A running simulator, from its "sim>" prompt through guest shells."""
 
     def __init__(self, child: pexpect.spawn[str]) -> None:
         self._child = child
+        # pexpect hands this each chunk of output it reads, during any expect.
+        self._log = _ConsoleLog(child.logfile_read)
+        child.logfile_read = self._log
 
     def _expect(
         self,
@@ -231,12 +275,12 @@ class Console:
     @contextlib.contextmanager
     def _quiet(self) -> Iterator[None]:
         """Stops echoing the guest's output, such as a file's encoding."""
-        logfile = self._child.logfile_read
-        self._child.logfile_read = None
+        echo = self._log.echo
+        self._log.echo = None
         try:
             yield
         finally:
-            self._child.logfile_read = logfile
+            self._log.echo = echo
 
     def read_file(self, path: str) -> bytes:
         """Reads path from the guest and verifies its size and checksum."""
