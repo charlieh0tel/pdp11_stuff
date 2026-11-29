@@ -21,7 +21,7 @@ and a C compiler.  `make check` also requires `uuencode` and `sum`
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
 | `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `build/release/` |
-| `make smoke` | Boots a copy of the default image and logs in over telnet |
+| `make smoke` | Boots a copy of the default image; checks its label against `bsdbuild/config.py` and each file system with `fsck -f -n` in single-user mode, then logs in over telnet and checks the mounts |
 | `make simh` | Fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `SIMULATOR` for every build and run; set `SIMULATOR` to use another SIMH `pdp11`, with NAT networking for `run-lan-*` and `smoke` |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |

@@ -1,24 +1,75 @@
-"""Boots the default image and logs in over telnet: smoke SIMULATOR DISK PORT."""
+"""Checks the default image's disk, then logs in: smoke SIMULATOR DISK PORT."""
 
 import argparse
 import sys
 from pathlib import Path
 
 from bsdbuild import config
-from bsdbuild.console import LOGIN_PROMPT, SHELL_PROMPT, ConsoleError, spawned
+from bsdbuild.console import (
+    LOGIN_PROMPT,
+    LONG_TIMEOUT_SECONDS,
+    SHELL_PROMPT,
+    Console,
+    ConsoleError,
+    spawned,
+)
 
 CONFIG = Path(__file__).parent.parent / "nat.ini"
 TELNET_HOST = "127.0.0.1"
+# fsck's scratch file for a file system too big for its tables in memory.
+FSCK_SCRATCH = "/tmp/fsck"
+MOUNTED = tuple(partition for partition in config.PARTITIONS if partition.mount)
+
+
+def label_pattern(partition: config.Partition) -> str:
+    """Returns the grep pattern for partition's line in disklabel's output."""
+    return (
+        f"^  {partition.letter}: *{partition.size} *{partition.start} "
+        f"*{partition.fstype} "
+    )
+
+
+def mount_pattern(partition: config.Partition) -> str:
+    """Returns the grep pattern for partition's line in mount's output."""
+    return f"^/dev/{partition.device} on {partition.mount}$"
+
+
+def _check_label(console: Console) -> None:
+    console.shell(f"disklabel {config.ROOT_DISK} | grep 'label: {config.LABEL}'")
+    for partition in config.PARTITIONS:
+        console.shell(
+            f"disklabel {config.ROOT_DISK} | grep '{label_pattern(partition)}'"
+        )
+
+
+def _check_file_systems(console: Console) -> None:
+    # In single-user, with only the root mounted, read-only checks.
+    for partition in MOUNTED:
+        console.shell(
+            # -f checks a clean file system too; -t names the scratch file
+            # rather than prompting for it only when one is needed.
+            f"fsck -f -n -t {FSCK_SCRATCH} /dev/r{partition.device}",
+            timeout=LONG_TIMEOUT_SECONDS,
+        )
+    console.shell(f"rm -f {FSCK_SCRATCH}")
+
+
+def _check_mounts(console: Console) -> None:
+    for partition in MOUNTED:
+        console.shell(f"mount | grep '{mount_pattern(partition)}'")
 
 
 def run(simulator: str, disk: Path, port: int) -> None:
     with spawned(simulator, [str(CONFIG), str(disk), str(port)]) as console:
-        console.boot_to_multiuser()
+        console.boot_to_single_user("rq0")
+        _check_label(console)
+        _check_file_systems(console)
+        console.continue_to_multiuser()
         with spawned("telnet", [TELNET_HOST, str(port)]) as remote:
             remote.answer(LOGIN_PROMPT, "root")
             remote.expect(SHELL_PROMPT)
             remote.shell(f"test `hostname` = {config.HOSTNAME}")
-        console.shell(f"disklabel {config.ROOT_DISK} | grep 'label: {config.LABEL}'")
+        _check_mounts(console)
         console.shell("sync")
         console.halt()
         console.quit()
