@@ -19,6 +19,9 @@ SMOKE_DISK := $(BUILD)/$(DIST)-smoke.ra92
 SYSROOT := $(BUILD)/$(DIST)-sysroot.tar.xz
 SYSROOT_SUMS := $(BUILD)/$(DIST)-sysroot.sha256
 SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
+# The sysroot tarball's SHA-256.  Programs are built against this tarball, so
+# a change to it must be deliberate: update this with the change.
+SYSROOT_SHA256 := d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791
 RELEASE := $(BUILD)/release
 PRLABEL := $(BUILD)/prlabel
 
@@ -107,6 +110,8 @@ $(SYSROOT) $(SYSROOT_SUMS) &: $(DEFAULT_DISK) $(BUILD_SOURCES) \
 	uv run python -m bsdbuild.sysroot $(SIMULATOR) $(TAPE) $(SYSROOT_DISK) $(SYSROOT) \
 		$(SYSROOT_SUMS)
 	rm -f $(SYSROOT_DISK)
+	echo "$(SYSROOT_SHA256)  $(SYSROOT)" | sha256sum --check --quiet \
+		|| { rm -f $(SYSROOT) $(SYSROOT_SUMS); exit 1; }
 
 $(RUN_MACHINES): run-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
 	$(SIMULATOR) build.ini $(TAPE) $<

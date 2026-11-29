@@ -151,7 +151,9 @@ console:
 | `2.11BSD_patch457-sysroot.tar.xz` | The files, plain, sorted, owned by root, with their modes and times; no time is later than the newest upstream file's |
 | `2.11BSD_patch457-sysroot.sha256` | Each file's SHA-256, in `sha256sum` format |
 
-Every build from the same tape gives the same tarball.  Code: `bsdbuild/sysroot.py`.
+Every build from the same tape gives the same tarball, and `make sysroot`
+fails, removing its output, unless the tarball's SHA-256 is
+`SYSROOT_SHA256` in the `Makefile`.  Code: `bsdbuild/sysroot.py`.
 
 ## SIMH configs
 
