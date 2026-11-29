@@ -1,23 +1,34 @@
-"""Site settings and the layout of the RA92 disk."""
+"""Site settings and the layout of the disk."""
 
 from dataclasses import dataclass
 
 LABEL = "2BSD11"
 HOSTNAME = "pdp11"
 
-CYLINDERS = 3099
-SECTORS_PER_CYLINDER = 73 * 13
 SECTOR_BYTES = 512
-DISK_SECTORS = CYLINDERS * SECTORS_PER_CYLINDER
+MEGABYTE_SECTORS = 2**20 // SECTOR_BYTES
+# Under the Emulex UC07's limit of 2**24 sectors (8 GB) per disk.
+DISK_SECTORS = 4096 * MEGABYTE_SECTORS
 DISK_BYTES = DISK_SECTORS * SECTOR_BYTES
-# The Emulex UC07 SCSI adapter on the real machines keeps the image's last
-# sector and reports a unit one sector smaller, so the label stops short of it.
+# The Emulex UC07 SCSI adapter on the real machines (type code 4, full capacity
+# mode) reports a unit one sector smaller than the image, so the label stops
+# short of the last sector.
 UC07_RESERVED_SECTORS = 1
 LABEL_SECTORS = DISK_SECTORS - UC07_RESERVED_SECTORS
 
+# The label's geometry.  The label program sets the unit size to whole
+# cylinders, at most 4096, so this is exactly DISK_SECTORS; MSCP addresses
+# sectors by number, so the geometry has no other effect.
+LABEL_SECTORS_PER_TRACK = 64
+LABEL_TRACKS_PER_CYLINDER = 32
+LABEL_CYLINDERS = 4096
+
 ROOT_DISK = "ra0"
-ROOT_CYLINDERS = 12
-SWAP_CYLINDERS = 9
+ROOT_SECTORS = 16 * MEGABYTE_SECTORS
+# Under the kernel's limit of 65535 sectors of swap.
+SWAP_SECTORS = 16 * MEGABYTE_SECTORS
+USR_SECTORS = 1536 * MEGABYTE_SECTORS
+HOME_SECTORS = 1024 * MEGABYTE_SECTORS
 
 
 FILE_SYSTEM = "2.11BSD"
@@ -40,16 +51,20 @@ class Partition:
         return f"{ROOT_DISK}{self.letter}"
 
 
-_root_sectors = ROOT_CYLINDERS * SECTORS_PER_CYLINDER
-_swap_sectors = SWAP_CYLINDERS * SECTORS_PER_CYLINDER
-_usr_start = _root_sectors + _swap_sectors
+_usr_start = ROOT_SECTORS + SWAP_SECTORS
+_home_start = _usr_start + USR_SECTORS
+_spare_start = _home_start + HOME_SECTORS
 
-ROOT = Partition("a", 0, _root_sectors, FILE_SYSTEM, "/")
-SWAP = Partition("b", _root_sectors, _swap_sectors, SWAP_TYPE)
+ROOT = Partition("a", 0, ROOT_SECTORS, FILE_SYSTEM, "/")
+SWAP = Partition("b", ROOT_SECTORS, SWAP_SECTORS, SWAP_TYPE)
 WHOLE = Partition("c", 0, LABEL_SECTORS, "unused")
-USR = Partition("d", _usr_start, LABEL_SECTORS - _usr_start, FILE_SYSTEM, "/usr")
+USR = Partition("d", _usr_start, USR_SECTORS, FILE_SYSTEM, "/usr")
+HOME = Partition("e", _home_start, HOME_SECTORS, FILE_SYSTEM, "/home")
+# The rest of the disk, with no file system, for later use.  Being last, it
+# also absorbs any difference from what the UC07 reports.
+SPARE = Partition("f", _spare_start, LABEL_SECTORS - _spare_start, "unused")
 # Every partition, in label order.
-PARTITIONS = (ROOT, SWAP, WHOLE, USR)
+PARTITIONS = (ROOT, SWAP, WHOLE, USR, HOME, SPARE)
 
 
 def _fstab_line(partition: Partition) -> str | None:

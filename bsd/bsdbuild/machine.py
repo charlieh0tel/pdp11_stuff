@@ -40,7 +40,7 @@ def _set_identity(
     program: str, name: str, address: str, tape: Path, disk: Path
 ) -> None:
     settings = {"hostname": name, "address": address}
-    usr = config.USR.device
+    home = config.HOME
     with simulator(program, tape, disk) as console:
         # Single-user, because this image's netstart has no name to start with.
         console.boot_to_single_user("rq0")
@@ -54,12 +54,14 @@ def _set_identity(
         # cp keeps the owner and mode of the existing file.
         console.shell(f"cp {NEW_NETSTART} {NETSTART}")
         console.shell(f"rm {NEW_NETSTART}")
-        # The user's home is on /usr.
-        console.shell(f"mount /dev/{usr} /usr")
+        # chown is on /usr.
+        for partition in (config.USR, home):
+            console.shell(f"mount /dev/{partition.device} {partition.mount}")
         console.shell(f"echo '{forward_address(name)}' > {FORWARD_FILE}")
         console.shell(f"chown {USER_NAME} {FORWARD_FILE}")
         console.shell(f"chmod 644 {FORWARD_FILE}")
-        console.shell(f"umount /dev/{usr}")
+        for partition in (home, config.USR):
+            console.shell(f"umount /dev/{partition.device}")
         console.shell("sync")
         console.halt()
         console.quit()

@@ -10,7 +10,7 @@ CUSTOM_DIR = Path(__file__).parent.parent / "custom"
 LABEL = "MURGATROID"
 LABEL_FILE = "/tmp/label"
 USER_NAME = "ch"
-USER_HOME = f"/usr/{USER_NAME}"
+USER_HOME = f"{config.HOME.mount}/{USER_NAME}"
 USER_GROUP = "staff"
 # tcsh is the image's only shell with line editing.
 USER_SHELL = "/bin/tcsh"

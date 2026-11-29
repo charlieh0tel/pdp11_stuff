@@ -1,6 +1,6 @@
 # 2.11BSD disk image
 
-Builds 2.11BSD RA92 disk images from the distribution tape by driving the
+Builds 4 GB 2.11BSD disk images from the distribution tape by driving the
 SIMH console: a default image and, from it, a customized image for each
 machine in `MACHINES` in the `Makefile`.  Each machine must be in
 `custom/hosts`.
@@ -45,7 +45,7 @@ step when its image is older than its prerequisites.
 | 0 | Writes the disk label | `steps.py` | |
 | 1 | Restores root from tape | `steps.py` | |
 | 2 | Installs the boot block | `steps.py` | |
-| 3 | Creates `/usr` and extracts it and the kernel source | `steps.py` | |
+| 3 | Creates `/home` and `/usr`, and extracts `/usr` and the kernel source | `steps.py` | |
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
@@ -63,7 +63,7 @@ Stage 7 alone has no name, address or `.forward`.
 |---|---|
 | Login | `ch`, password `ch` |
 | Shell | `/bin/tcsh`, the image's only shell with line editing |
-| Dot files | `custom/home/ch/`, installed in `/usr/ch` |
+| Dot files | `custom/home/ch/`, installed in `/home/ch` |
 
 ## Time zone
 
@@ -82,11 +82,31 @@ connections.
 `custom/orig/` holds the distribution's versions of files in `defaults/`
 and `custom/`.
 
+## Disk layout
+
+The image is 4 GB (8,388,608 sectors), under the Emulex UC07's limit of 2^24
+sectors per disk.  Set in `bsdbuild/config.py`; the `.ini` files repeat the
+size.
+
+| Partition | Mount | Size |
+|---|---|---|
+| `a` | `/` | 16 MB |
+| `b` | swap | 16 MB; the kernel uses at most 65,535 sectors |
+| `c` | Whole disk | 8,388,607 sectors |
+| `d` | `/usr` | 1.5 GB |
+| `e` | `/home` | 1 GB |
+| `f` | None; spare | The rest, about 1.5 GB |
+
+The label ends one sector before the image does: the real machines' UC07
+(type code 4, full capacity mode) reports a unit one sector smaller than the
+image.  A different report would only reach into `f`.  Check with the
+`ra0: ... size=` line at boot.
+
 ## Default image
 
 | Item | Value |
 |---|---|
-| Disk label | `2BSD11`; partitions `c` and `d` end one sector before the image does, because the real machines' Emulex UC07 keeps that sector |
+| Disk label | `2BSD11`; see Disk layout |
 | Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
 | Login | `root`, no password |
 | Root crontab | None; the distribution's runs `ntp -s moe` |
@@ -111,7 +131,7 @@ so the guest runs `disklabel -W ra1` before writing to it.
 | Item | `nat.ini` | `test.ini` |
 |---|---|---|
 | CPU | 11/53, 4 MB, 60 Hz clock | Same |
-| `rq0` | RA92, the image | Same |
+| `rq0` | 4 GB, the image | Same |
 | `rq1` | Disabled | RA92, the transfer disk |
 | Network | DELQA on SIMH's NAT network | None |
 

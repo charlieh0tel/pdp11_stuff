@@ -9,6 +9,7 @@ DEFAULTS_DIR = Path(__file__).parent.parent / "defaults"
 
 TOP_MENU = "d(isplay) D(efault) m(odify) w(rite) q(uit)? "
 MODIFY_MENU = "d(isplay) g(eometry) m(isc) p(artitions) q(uit)? "
+GEOMETRY_MENU = "d(isplay) s(ector/trk) t(rk/cyl) c(yl) S(ector/cyl) q(uit)? "
 MISC_MENU = "d(isplay) t(ype) n(ame) l(abel) f(lags) r(pm) D(rivedata) q(uit)? "
 PARTITIONS_MENU = "d(isplay) n(umber) s(elect) q(uit)? "
 PARTITION_MENU = "d(isplay) z(ero) t(ype) o(ffset) s(ize) f(rag) F(size) q(uit)? "
@@ -43,6 +44,20 @@ def _set_partition(console: Console, partition: config.Partition) -> None:
     console.respond(PARTITIONS_MENU, "q")
 
 
+def _set_geometry(console: Console) -> None:
+    console.respond(MODIFY_MENU, "g")
+    console.respond(GEOMETRY_MENU, "s")
+    console.answer(BOOT_PROMPT, str(config.LABEL_SECTORS_PER_TRACK))
+    console.respond(GEOMETRY_MENU, "t")
+    console.answer(BOOT_PROMPT, str(config.LABEL_TRACKS_PER_CYLINDER))
+    # Quitting keeps the old sectors per cylinder unless this recomputes it.
+    console.respond(GEOMETRY_MENU, "S")
+    console.answer(BOOT_PROMPT, "")
+    console.respond(GEOMETRY_MENU, "c")
+    console.answer(BOOT_PROMPT, str(config.LABEL_CYLINDERS))
+    console.respond(GEOMETRY_MENU, "q")
+
+
 def write_label(console: Console) -> None:
     console.boot("ts0", TAPE_DISKLABEL)
     console.answer("Disk? ", STANDALONE_DISK)
@@ -55,6 +70,7 @@ def write_label(console: Console) -> None:
     console.respond(MISC_MENU, "l")
     console.answer("label [DEFAULT]: ", config.LABEL)
     console.respond(MISC_MENU, "q")
+    _set_geometry(console)
     console.respond(MODIFY_MENU, "d")
 
     for partition in config.PARTITIONS:
@@ -101,6 +117,8 @@ def build_usr(console: Console) -> None:
     console.shell(f"hostname {config.HOSTNAME}")
     console.set_clock()
 
+    console.shell(f"newfs {config.HOME.device}", timeout=LONG_TIMEOUT_SECONDS)
+    console.shell(f"mkdir {config.HOME.mount}")
     console.shell(f"newfs {usr}", timeout=LONG_TIMEOUT_SECONDS)
     console.shell(f"mount /dev/{usr} /usr")
 
