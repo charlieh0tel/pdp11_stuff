@@ -18,6 +18,18 @@ CONFIG = Path(__file__).parent.parent / "nat.ini"
 TELNET_HOST = "127.0.0.1"
 # fsck's scratch file for a file system too big for its tables in memory.
 FSCK_SCRATCH = "/tmp/fsck"
+# fsck's report, and the lines of it that fsck -n prints for a sound file
+# system.  fsck -n exits 0 even after finding damage, so any other line fails.
+FSCK_REPORT = "/tmp/fsck.out"
+FSCK_UNEXPECTED = "/tmp/fsck.bad"
+# Basic regular expressions, which sed in /bin, the root's, understands.
+FSCK_SOUND_PATTERNS = (
+    r"^$",
+    r"^\*\* ",
+    r"^File System: ",
+    r"^[0-9]* files, [0-9]* used, [0-9]* free$",
+    r"^Marking file system clean$",
+)
 MOUNTED = tuple(partition for partition in config.PARTITIONS if partition.mount)
 
 
@@ -27,6 +39,11 @@ def label_pattern(partition: config.Partition) -> str:
         f"^  {partition.letter}: *{partition.size} *{partition.start} "
         f"*{partition.fstype} "
     )
+
+
+def sound_filter() -> str:
+    """Returns sed's arguments to delete the report lines of a sound fsck."""
+    return " ".join(f"-e '/{pattern}/d'" for pattern in FSCK_SOUND_PATTERNS)
 
 
 def mount_pattern(partition: config.Partition) -> str:
@@ -48,10 +65,17 @@ def _check_file_systems(console: Console) -> None:
         console.shell(
             # -f checks a clean file system too; -t names the scratch file
             # rather than prompting for it only when one is needed.
-            f"fsck -f -n -t {FSCK_SCRATCH} /dev/r{partition.device}",
+            f"fsck -f -n -t {FSCK_SCRATCH} /dev/r{partition.device} "
+            f"> {FSCK_REPORT} 2>&1; status=$?; cat {FSCK_REPORT}; "
+            "test $status = 0",
             timeout=LONG_TIMEOUT_SECONDS,
         )
-    console.shell(f"rm -f {FSCK_SCRATCH}")
+        console.shell(
+            # && so that sed failing fails the check rather than passing it.
+            f"sed {sound_filter()} {FSCK_REPORT} > {FSCK_UNEXPECTED} && "
+            f"test ! -s {FSCK_UNEXPECTED}"
+        )
+    console.shell(f"rm -f {FSCK_SCRATCH} {FSCK_REPORT} {FSCK_UNEXPECTED}")
 
 
 def _check_mounts(console: Console) -> None:

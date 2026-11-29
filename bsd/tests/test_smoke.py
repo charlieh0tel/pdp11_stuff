@@ -3,7 +3,12 @@ import re
 import pytest
 
 from bsdbuild import config
-from bsdbuild.smoke import MOUNTED, label_pattern, mount_pattern
+from bsdbuild.smoke import (
+    FSCK_SOUND_PATTERNS,
+    MOUNTED,
+    label_pattern,
+    mount_pattern,
+)
 
 # Lines of disklabel's output for the default image.
 DISKLABEL_LINES = {
@@ -41,3 +46,40 @@ def test_mount_pattern_matches_mount(partition: config.Partition) -> None:
 
 def test_root_mount_pattern_rejects_usr() -> None:
     assert not re.match(mount_pattern(config.ROOT), MOUNT_LINES["/usr"])
+
+
+# fsck -f -n's report on a sound file system.
+FSCK_SOUND_REPORT = """\
+** /dev/rra0e (NO WRITE)
+File System: /home
+
+** Last Mounted on /home
+** Phase 1 - Check Blocks and Sizes
+** Phase 2 - Check Pathnames
+** Phase 3 - Check Connectivity
+** Phase 4 - Check Reference Counts
+** Phase 5 - Check Free List
+2 files, 2 used, 1044479 free
+Marking file system clean
+"""
+
+# The lines fsck -f -n adds, still exiting 0, for a bad directory link count.
+FSCK_DAMAGE_LINES = [
+    "LINK COUNT DIR I=2  OWNER=root MODE=40755",
+    "SIZE=512 MTIME=Nov 29 04:57 2026  COUNT 7 SHOULD BE 3",
+    "ADJUST?  no",
+]
+
+
+def _sound(line: str) -> bool:
+    return any(re.search(pattern, line) for pattern in FSCK_SOUND_PATTERNS)
+
+
+def test_fsck_sound_patterns_accept_sound_report() -> None:
+    for line in FSCK_SOUND_REPORT.splitlines():
+        assert _sound(line), line
+
+
+@pytest.mark.parametrize("line", FSCK_DAMAGE_LINES)
+def test_fsck_sound_patterns_reject_damage(line: str) -> None:
+    assert not _sound(line)
