@@ -8,4 +8,5 @@ PDP-11 sundries.
 | `mdrsys/` | EEPROM images and tools for an MRV11-C card from a Mark Document Reader system |
 | `rwg/` | EEPROM images and tools for an MRV11-C card from a Reticon Width Gauge |
 
-Each directory has its own README.
+Each directory has its own README.  `.github/workflows/lint.yml` runs
+actionlint on the workflows.
