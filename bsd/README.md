@@ -162,6 +162,14 @@ Every build from the same tape gives the same tarball.  Code: `bsdbuild/sysroot.
 | `site.ini` | A machine's image on a copy of the site LAN; `run-lan-*` |
 | `test.ini` | An image with no network and a transfer disk |
 
+## Asynchronous I/O
+
+`build.ini` and `test.ini` set `noasynch`.  With Open SIMH's asynchronous
+disk I/O, the guest's schedule varies from run to run, and stages 5 and 6,
+on the distribution's GENERIC kernel (`MAXUSERS 4`), sometimes print
+`coremap: overflow` and hang.  `nat.ini` and `site.ini` keep it, because
+Open SIMH's NAT networking needs it.
+
 ## Site LAN in SIMH
 
 `site.ini` attaches the Ethernet to a NAT network that mimics the site LAN:

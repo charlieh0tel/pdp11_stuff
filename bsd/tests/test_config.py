@@ -61,3 +61,13 @@ def test_simh_configs_match_the_disk_size() -> None:
     line = f"set -L rq0 rauser={config.DISK_SECTORS}\n"
     for name in ("build.ini", "nat.ini", "site.ini", "test.ini"):
         assert line in (BSD_DIR / name).read_text(), name
+
+
+def test_only_networkless_configs_disable_asynchronous_io() -> None:
+    for name, disabled in (
+        ("build.ini", True),
+        ("test.ini", True),
+        ("nat.ini", False),
+        ("site.ini", False),
+    ):
+        assert ("set noasynch\n" in (BSD_DIR / name).read_text()) == disabled, name
