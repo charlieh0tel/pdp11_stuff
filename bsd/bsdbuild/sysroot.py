@@ -1,8 +1,10 @@
-"""Exports a cross-compiling sysroot: sysroot SIMULATOR TAPE DISK TARBALL SUMS.
+"""Exports a cross-compiling sysroot: sysroot SIMULATOR DISK TRANSFER TARBALL SUMS.
 
 The sysroot holds the startup file, libraries and linker that programs for the
 image are built with, and every header under /usr/include, symlinks followed.
 The include symlinks lead into the kernel tree, so only headers are kept.
+The guest writes them as a tar archive to the transfer disk, an empty file
+when the guest starts, which the host then reads.
 """
 
 import argparse
@@ -12,16 +14,19 @@ import sys
 import tarfile
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Final
+from typing import BinaryIO, Final
 
 from bsdbuild import config
-from bsdbuild.console import LONG_TIMEOUT_SECONDS, ConsoleError, simulator
+from bsdbuild.console import LONG_TIMEOUT_SECONDS, ConsoleError, spawned
 
 BINARIES = ("bin/ld", "lib/crt0.o", "lib/libc.a", "usr/lib/libm.a")
 INCLUDE_DIR = "usr/include"
 HEADER_SUFFIX = ".h"
-# On /usr, which has room for it; the root has little.
-GUEST_TARBALL = "/usr/tmp/sysroot.tar"
+# Boots the image with the transfer disk as ra1.
+CONFIG = Path(__file__).parent.parent / "test.ini"
+TRANSFER_DISK = "ra1"
+# With no label, the driver makes partition a cover the whole disk.
+TRANSFER_DEVICE = f"/dev/r{TRANSFER_DISK}a"
 OWNER_ID = 0
 # The newest upstream file's time (usr/include/sys/mount.h, patch level 457):
 # 2019-11-18 13:57:12 UTC.  Files that the build generates, such as
@@ -40,13 +45,14 @@ def _wanted(name: str) -> bool:
 SysrootFile = tuple[tarfile.TarInfo, bytes]
 
 
-def read_files(guest_tarball: bytes) -> dict[str, SysrootFile]:
+def read_files(guest_tarball: BinaryIO) -> dict[str, SysrootFile]:
     """Maps each sysroot path to its file in the guest's tarball.
 
-    A hard-link member stands for the file it links to.
+    A hard-link member stands for the file it links to.  Reading stops at the
+    tarball's end, so whatever follows it on the transfer disk doesn't matter.
     """
     files: dict[str, SysrootFile] = {}
-    with tarfile.open(fileobj=io.BytesIO(guest_tarball)) as archive:
+    with tarfile.open(fileobj=guest_tarball, mode="r:") as archive:
         for member in archive.getmembers():
             if not ((member.isfile() or member.islnk()) and _wanted(member.name)):
                 continue
@@ -92,22 +98,23 @@ def sha256_list(files: Mapping[str, SysrootFile]) -> str:
     )
 
 
-def _export(program: str, tape: Path, disk: Path) -> bytes:
+def _export(program: str, disk: Path, transfer: Path) -> None:
     usr = config.USR.device
     paths = " ".join((INCLUDE_DIR, *BINARIES))
-    with simulator(program, tape, disk) as console:
+    # Empty, so that no earlier archive survives; SIMH reads it as zeros.
+    transfer.write_bytes(b"")
+    with spawned(program, [str(CONFIG), str(disk), str(transfer)]) as console:
         console.boot_to_single_user("rq0")
         console.shell(f"mount /dev/{usr} /usr")
+        # The label sector is write-protected until this.
+        console.shell(f"disklabel -W {TRANSFER_DISK}")
         console.shell(
-            f"cd /; tar chf {GUEST_TARBALL} {paths}", timeout=LONG_TIMEOUT_SECONDS
+            f"cd /; tar chf {TRANSFER_DEVICE} {paths}", timeout=LONG_TIMEOUT_SECONDS
         )
-        data = console.read_file(GUEST_TARBALL)
-        console.shell(f"rm {GUEST_TARBALL}")
         console.shell(f"umount /dev/{usr}")
         console.shell("sync")
         console.halt()
         console.quit()
-    return data
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -119,14 +126,16 @@ def _write(path: Path, data: bytes) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("simulator")
-    parser.add_argument("tape", type=Path)
     parser.add_argument("disk", type=Path)
+    parser.add_argument("transfer", type=Path)
     parser.add_argument("tarball", type=Path)
     parser.add_argument("sums", type=Path)
     arguments = parser.parse_args()
 
     try:
-        files = read_files(_export(arguments.simulator, arguments.tape, arguments.disk))
+        _export(arguments.simulator, arguments.disk, arguments.transfer)
+        with arguments.transfer.open("rb") as guest_tarball:
+            files = read_files(guest_tarball)
     except (ConsoleError, ValueError, tarfile.TarError) as error:
         print(f"exporting the sysroot failed: {error}", file=sys.stderr)
         return 1

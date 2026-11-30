@@ -15,12 +15,15 @@ from bsdbuild.sysroot import (
 HEADER = "usr/include/sys/types.h"
 MODE = 0o444
 MTIME = 600000000
+# Bytes after the tarball's end, as tar's last record leaves on the disk.
+TRANSFER_LEFTOVERS = b"leftover" * 512
 
 
 def _guest_tarball(
     files: dict[str, bytes], links: dict[str, str] | None = None
-) -> bytes:
-    """Returns a tarball like the guest's: files, then hard links to them."""
+) -> io.BytesIO:
+    """Returns a tarball like the guest's: files, then hard links to them,
+    followed by leftovers on the transfer disk."""
     output = io.BytesIO()
     with tarfile.open(fileobj=output, mode="w", format=tarfile.USTAR_FORMAT) as tar:
         directory = tarfile.TarInfo("usr/include")
@@ -37,7 +40,9 @@ def _guest_tarball(
             info.type = tarfile.LNKTYPE
             info.linkname = target
             tar.addfile(info)
-    return output.getvalue()
+    output.write(TRANSFER_LEFTOVERS)
+    output.seek(0)
+    return output
 
 
 def _sysroot_inputs() -> dict[str, bytes]:

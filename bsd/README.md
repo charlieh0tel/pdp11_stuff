@@ -137,9 +137,9 @@ so the guest runs `disklabel -W ra1` before writing to it.
 
 ## Sysroot
 
-`make sysroot` boots a copy of the default image, archives these with
-`tar ch` (following symlinks), and copies the archive to the host over the
-console:
+`make sysroot` boots a copy of the default image with `test.ini`, archives
+these with `tar ch` (following symlinks) to `/dev/rra1a` on a transfer disk
+that starts as an empty file, and reads the archive from that file:
 
 | Path | Kept |
 |---|---|
@@ -162,7 +162,7 @@ fails, removing its output, unless the tarball's SHA-256 is
 | `build.ini` | Build steps and `run-*`; not named `simh.ini`, which Open SIMH runs at startup from the current directory |
 | `nat.ini` | The default image with telnet forwarded to a host port; `smoke` |
 | `site.ini` | A machine's image on a copy of the site LAN; `run-lan-*` |
-| `test.ini` | An image with no network and a transfer disk |
+| `test.ini` | An image with no network and a transfer disk; `sysroot` |
 
 ## Asynchronous I/O
 
