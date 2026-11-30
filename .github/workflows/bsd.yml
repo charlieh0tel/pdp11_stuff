@@ -28,6 +28,9 @@ jobs:
         # make release names files with git describe, which needs the tags.
         with:
           fetch-depth: 0
+      # The container's root doesn't own the checkout, so git refuses it.
+      - name: Trust the checkout
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - uses: astral-sh/setup-uv@v10.4.0
       - name: Check
         run: make check
