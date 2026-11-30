@@ -72,11 +72,9 @@ $(TAPE):
 	mkdir -p $(@D)
 	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256) $@
 
+# + passes make's job slots to the make inside the script.
 $(OPEN_SIMH):
-	./fetch-simh.sh $(OPEN_SIMH_COMMIT) $(OPEN_SIMH_DIR)
-	$(MAKE) -C $(OPEN_SIMH_DIR) pdp11
-	mkdir -p $(@D)
-	cp $(OPEN_SIMH_DIR)/BIN/pdp11 $@
+	+./build-simh.sh $(OPEN_SIMH_COMMIT) $(OPEN_SIMH_DIR) $@
 
 $(call stage,0): $(BASE_SOURCES)
 $(call stage,1): $(call stage,0) $(BASE_SOURCES)
@@ -139,7 +137,8 @@ release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 		> $(RELEASE)/$(RELEASE_DIST)-default.ra92.xz
 	cp $(SYSROOT) $(RELEASE)/$(RELEASE_DIST)-sysroot.tar.xz
 	cp $(SYSROOT_SUMS) $(RELEASE)/$(RELEASE_DIST)-sysroot.sha256
-	cp nat.ini test.ini licenses/* $(RELEASE)/
+	cp nat.ini test.ini build-simh.sh licenses/* $(RELEASE)/
+	echo $(OPEN_SIMH_COMMIT) > $(RELEASE)/open-simh.commit
 	cd $(RELEASE) && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
 smoke: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
@@ -158,7 +157,7 @@ check:
 	uv run ruff check
 	uv run mypy --strict
 	uv run pytest
-	shellcheck fetch.sh fetch-simh.sh
+	shellcheck fetch.sh build-simh.sh
 
 clean:
 	rm -rf $(BUILD)

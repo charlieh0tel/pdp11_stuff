@@ -20,9 +20,9 @@ and a C compiler.  `make check` also requires `uuencode` and `sum`
 | `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT` |
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
-| `make release` | Packages the default image, `nat.ini`, `test.ini`, the licenses, the sysroot and `SHA256SUMS` in `build/release/`; the image and sysroot names carry `git describe` of the newest `bsd-pl457-r*` tag, such as `2.11BSD_patch457-r3-default.ra92.xz` at tag `bsd-pl457-r3` or `2.11BSD_patch457-r3-4-g2a7c7b6-sysroot.tar.xz` four commits later, ending `-dirty` with uncommitted changes |
+| `make release` | Packages the default image, `nat.ini`, `test.ini`, `build-simh.sh`, `open-simh.commit` (`OPEN_SIMH_COMMIT`), the licenses, the sysroot and `SHA256SUMS` in `build/release/`; the image and sysroot names carry `git describe` of the newest `bsd-pl457-r*` tag, such as `2.11BSD_patch457-r3-default.ra92.xz` at tag `bsd-pl457-r3` or `2.11BSD_patch457-r3-4-g2a7c7b6-sysroot.tar.xz` four commits later, ending `-dirty` with uncommitted changes |
 | `make smoke` | Boots a copy of the default image; checks its label against `bsdbuild/config.py` and each file system with `fsck -f -n` in single-user mode, failing on any report line a sound file system does not give, then logs in over telnet and checks the mounts |
-| `make simh` | Fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `SIMULATOR` for every build and run; set `SIMULATOR` to use another SIMH `pdp11`, with NAT networking for `run-lan-*` and `smoke` |
+| `make simh` | Runs `build-simh.sh`, which fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `SIMULATOR` for every build and run; set `SIMULATOR` to use another SIMH `pdp11`, with NAT networking for `run-lan-*` and `smoke` |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
 | `make clean` | Removes `build/` |
