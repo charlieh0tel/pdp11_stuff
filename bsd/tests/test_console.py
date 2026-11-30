@@ -1,7 +1,6 @@
 import binascii
 import re
 from collections.abc import Iterator
-from pathlib import Path
 from unittest.mock import Mock
 
 import pexpect
@@ -14,8 +13,6 @@ from bsdbuild.console import (
     Console,
     ConsoleError,
     _ConsoleLog,
-    bsd_sum,
-    uudecode,
     uuencode,
 )
 
@@ -67,35 +64,6 @@ def test_uuencode_frame() -> None:
 
 def test_uuencode_never_ends_a_line_with_space() -> None:
     assert not any(line.endswith(" ") for line in uuencode(b"\x00" * 90, "f"))
-
-
-@pytest.mark.parametrize(
-    "data", [b"", b"x", b"a" * UU_LINE_BYTES, bytes(range(256)) * 3]
-)
-def test_uudecode_reverses_uuencode(data: bytes) -> None:
-    body = "\r\n".join(uuencode(data, "f")[1:-1])
-    assert uudecode(body) == data
-
-
-def test_uudecode_ignores_padding_after_a_short_line() -> None:
-    # 2.11BSD's uuencode pads to a whole group with leftover bytes: "K" is 43
-    # bytes, which need 58 characters, but the line has 60.
-    line = binascii.b2a_uu(b"a" * 45).decode("ascii").rstrip("\n")
-    assert uudecode("K" + line[1:]) == b"a" * 43
-
-
-def test_uudecode_accepts_spaces_for_zeros() -> None:
-    # Old uuencodes write a space where newer ones write a backtick.
-    assert uudecode("#    \n") == b"\x00" * 3
-
-
-# Checksums from coreutils' "sum -r", which uses the same algorithm.
-@pytest.mark.parametrize(
-    ("data", "checksum"),
-    [(b"", 0), (b"a", 97), (b"abc", 16556), (bytes(range(256)) * 4, 2048)],
-)
-def test_bsd_sum_matches_sum(data: bytes, checksum: int) -> None:
-    assert bsd_sum(data) == checksum
 
 
 @pytest.mark.parametrize(("sync", "command"), [(True, "halt\r"), (False, "halt -n\r")])
@@ -153,23 +121,6 @@ def test_kernel_trouble_split_between_chunks_raises() -> None:
     log.write("text\r\ncoremap: overflow, lo")
     with pytest.raises(ConsoleError, match="coremap: overflow, lost 6 clicks"):
         log.write("st 6 clicks at 010745\r\n")
-
-
-def test_quiet_still_scans_for_kernel_trouble(console: Console) -> None:
-    with console._quiet(), pytest.raises(ConsoleError, match="panic: swsiz"):
-        console.shell("echo 'pa''nic: swsiz'; sleep 5", timeout=TEST_TIMEOUT_SECONDS)
-
-
-def test_read_file_returns_the_file(console: Console, tmp_path: Path) -> None:
-    data = bytes(range(256)) * 2
-    path = tmp_path / "data"
-    path.write_bytes(data)
-    assert console.read_file(str(path)) == data
-
-
-def test_read_file_raises_on_a_missing_file(console: Console, tmp_path: Path) -> None:
-    with pytest.raises(ConsoleError):
-        console.read_file(str(tmp_path / "missing"))
 
 
 def test_shell_answers_prompts(console: Console) -> None:

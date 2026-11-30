@@ -6,8 +6,7 @@ machine in `MACHINES` in the `Makefile`.  Each machine must be in
 `custom/hosts`.
 
 Requires `make`, `uv`, `curl`, `bunzip2`, and, to build Open SIMH, `git`
-and a C compiler.  `make check` also requires `uuencode` and `sum`
-(`sharutils` and `coreutils`) and `shellcheck`.  `prlabel` requires a C++17 compiler and Boost.
+and a C compiler.  `make check` also requires `shellcheck`.  `prlabel` requires a C++17 compiler and Boost.
 
 ## Targets
 
