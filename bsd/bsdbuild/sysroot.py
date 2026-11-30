@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import BinaryIO, Final
 
 from bsdbuild import config
-from bsdbuild.console import LONG_TIMEOUT_SECONDS, ConsoleError, spawned
+from bsdbuild.console import LONG_TIMEOUT_SECONDS, ConsoleError, simh
 
 BINARIES = ("bin/ld", "lib/crt0.o", "lib/libc.a", "usr/lib/libm.a")
 INCLUDE_DIR = "usr/include"
@@ -103,7 +103,7 @@ def _export(program: str, disk: Path, transfer: Path) -> None:
     paths = " ".join((INCLUDE_DIR, *BINARIES))
     # Empty, so that no earlier archive survives; SIMH reads it as zeros.
     transfer.write_bytes(b"")
-    with spawned(program, [str(CONFIG), str(disk), str(transfer)]) as console:
+    with simh(program, CONFIG, disk, transfer) as console:
         console.boot_to_single_user("rq0")
         console.shell(f"mount /dev/{usr} /usr")
         # The label sector is write-protected until this.

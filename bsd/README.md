@@ -163,6 +163,11 @@ fails, removing its output, unless the tarball's SHA-256 is
 | `site.ini` | A machine's image on a copy of the site LAN; `run-lan-*` |
 | `test.ini` | An image with no network and a transfer disk; `sysroot` |
 
+Open SIMH runs `simh.ini` at startup from `$HOME`, or else from the current
+directory, and has no switch to skip it.  Every build step, `sysroot` and
+`smoke` run it with `HOME` set to a temporary directory holding an empty
+`simh.ini`, so neither runs.  Code: `simh` in `bsdbuild/console.py`.
+
 ## Asynchronous I/O
 
 `build.ini` and `test.ini` set `noasynch`.  With Open SIMH's asynchronous

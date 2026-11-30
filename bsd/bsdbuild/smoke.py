@@ -11,6 +11,7 @@ from bsdbuild.console import (
     SHELL_PROMPT,
     Console,
     ConsoleError,
+    simh,
     spawned,
 )
 
@@ -84,7 +85,7 @@ def _check_mounts(console: Console) -> None:
 
 
 def run(simulator: str, disk: Path, port: int) -> None:
-    with spawned(simulator, [str(CONFIG), str(disk), str(port)]) as console:
+    with simh(simulator, CONFIG, disk, str(port)) as console:
         console.boot_to_single_user("rq0")
         _check_label(console)
         _check_file_systems(console)

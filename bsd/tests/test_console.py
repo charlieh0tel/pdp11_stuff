@@ -1,6 +1,7 @@
 import binascii
 import re
 from collections.abc import Iterator
+from pathlib import Path
 from unittest.mock import Mock
 
 import pexpect
@@ -13,6 +14,7 @@ from bsdbuild.console import (
     Console,
     ConsoleError,
     _ConsoleLog,
+    simh,
     uuencode,
 )
 
@@ -129,3 +131,18 @@ def test_shell_answers_prompts(console: Console) -> None:
         command, replies=[("NAME: ", "reply")], timeout=TEST_TIMEOUT_SECONDS
     )
     assert status == 0
+
+
+def test_simh_gives_an_empty_startup_file_and_the_arguments(tmp_path: Path) -> None:
+    # /bin/sh stands in for SIMH: it runs the config as a script.
+    config = tmp_path / "config"
+    config.write_text(
+        'test -f "$HOME/simh.ini" && test ! -s "$HOME/simh.ini" '
+        '&& echo "HOME=$HOME ARGUMENTS=$*."\n'
+    )
+    with simh("/bin/sh", config, tmp_path / "disk", "2323") as console:
+        console.expect(f"ARGUMENTS={tmp_path / 'disk'} 2323.", TEST_TIMEOUT_SECONDS)
+        before = console._child.before or ""
+        home = Path(before.rsplit("HOME=", 1)[1].strip())
+    assert home != Path.home()
+    assert not home.exists()

@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import binascii
 import contextlib
+import os
 import re
 import sys
+import tempfile
 import time
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
@@ -15,6 +17,8 @@ import pexpect
 
 # Not simh.ini, which Open SIMH runs at startup from the current directory.
 SIMH_CONFIG = Path(__file__).parent.parent / "build.ini"
+# What Open SIMH runs at startup, from $HOME, or else the current directory.
+SIMH_STARTUP_FILE = "simh.ini"
 
 SHELL_PROMPT = "# "
 SIM_PROMPT = "sim> "
@@ -256,10 +260,16 @@ class Console:
 
 
 @contextlib.contextmanager
-def spawned(program: str, arguments: list[str]) -> Iterator[Console]:
+def spawned(
+    program: str, arguments: list[str], env: Mapping[str, str] | None = None
+) -> Iterator[Console]:
     """Starts a program, echoing its output to stdout, and closes it on exit."""
     child = pexpect.spawn(
-        program, arguments, encoding="ascii", codec_errors="backslashreplace"
+        program,
+        arguments,
+        env=None if env is None else dict(env),
+        encoding="ascii",
+        codec_errors="backslashreplace",
     )
     child.logfile_read = sys.stdout
     try:
@@ -268,8 +278,26 @@ def spawned(program: str, arguments: list[str]) -> Iterator[Console]:
         child.close(force=True)
 
 
+@contextlib.contextmanager
+def simh(program: str, config: Path, *arguments: str | Path) -> Iterator[Console]:
+    """Starts SIMH's pdp11, program, running config with arguments, and with
+    no startup file of the user's.
+
+    Open SIMH has no switch to skip its startup file, so HOME is an empty
+    directory but for an empty one, which also hides any in the current one.
+    """
+    with tempfile.TemporaryDirectory() as home:
+        (Path(home) / SIMH_STARTUP_FILE).touch()
+        with spawned(
+            program,
+            [str(config), *(str(argument) for argument in arguments)],
+            {**os.environ, "HOME": home},
+        ) as console:
+            yield console
+
+
 def simulator(
     program: str, tape: Path, disk: Path
 ) -> contextlib.AbstractContextManager[Console]:
-    """Starts SIMH's pdp11, program, with tape and disk attached."""
-    return spawned(program, [str(SIMH_CONFIG), str(tape), str(disk)])
+    """Starts SIMH's pdp11, program, with build.ini, tape and disk."""
+    return simh(program, SIMH_CONFIG, tape, disk)
