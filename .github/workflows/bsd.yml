@@ -25,6 +25,9 @@ jobs:
           apt-get install --yes bzip2 ca-certificates curl gcc git libc6-dev \
             make sharutils shellcheck telnet xz-utils
       - uses: actions/checkout@v7
+        # make release names files with git describe, which needs the tags.
+        with:
+          fetch-depth: 0
       - uses: astral-sh/setup-uv@v10.4.0
       - name: Check
         run: make check

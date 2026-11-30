@@ -23,6 +23,11 @@ SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
 # a change to it must be deliberate: update this with the change.
 SYSROOT_SHA256 := d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791
 RELEASE := $(BUILD)/release
+# The release name from git describe: r3 at tag bsd-pl457-r3, r3-4-gHASH four
+# commits later, ending -dirty with uncommitted changes.  Set only when used.
+RELEASE_TAG_PREFIX := bsd-pl$(PATCHLEVEL)-
+RELEASE_VERSION = $(patsubst $(RELEASE_TAG_PREFIX)%,%,$(shell git describe \
+	--tags --match '$(RELEASE_TAG_PREFIX)r*' --dirty))
 PRLABEL := $(BUILD)/prlabel
 
 # Open SIMH: fetched at this commit into $(DL) and built into a directory
@@ -125,11 +130,16 @@ run-default: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
 	$(SIMULATOR) build.ini $(TAPE) $(DEFAULT_DISK)
 
 release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
+	@# Runs git describe once, so every file has the same name.
+	$(eval RELEASE_DIST := $(DIST)-$(RELEASE_VERSION))
+	test "$(RELEASE_DIST)" != "$(DIST)-"
 	rm -rf $(RELEASE)
 	mkdir -p $(RELEASE)
 	xz --threads=0 -9 --stdout $(DEFAULT_DISK) \
-		> $(RELEASE)/$(notdir $(DEFAULT_DISK)).xz
-	cp nat.ini test.ini licenses/* $(SYSROOT) $(SYSROOT_SUMS) $(RELEASE)/
+		> $(RELEASE)/$(RELEASE_DIST)-default.ra92.xz
+	cp $(SYSROOT) $(RELEASE)/$(RELEASE_DIST)-sysroot.tar.xz
+	cp $(SYSROOT_SUMS) $(RELEASE)/$(RELEASE_DIST)-sysroot.sha256
+	cp nat.ini test.ini licenses/* $(RELEASE)/
 	cd $(RELEASE) && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
 smoke: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
