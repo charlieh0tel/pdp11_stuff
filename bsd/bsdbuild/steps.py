@@ -6,6 +6,10 @@ from bsdbuild import config
 from bsdbuild.console import BOOT_PROMPT, LONG_TIMEOUT_SECONDS, Console
 
 DEFAULTS_DIR = Path(__file__).parent.parent / "defaults"
+# Fixes to the distribution that this build carries until upstream has them,
+# guest shell scripts run in name order.
+CARRIED_DIR = Path(__file__).parent.parent / "carried"
+CARRIED_SCRIPT = "/tmp/carried.sh"
 
 TOP_MENU = "d(isplay) D(efault) m(odify) w(rite) q(uit)? "
 MODIFY_MENU = "d(isplay) g(eometry) m(isc) p(artitions) q(uit)? "
@@ -178,6 +182,23 @@ def extract_usr_src(console: Console) -> None:
     console.set_clock()
     console.shell("cd /usr/src")
     _extract_tape_file(console, TAPE_FILE_USR_SRC)
+    console.shell("sync")
+    console.halt()
+
+
+def carried_fixes() -> list[Path]:
+    """Returns the carried fixes, in the order they run."""
+    return sorted(CARRIED_DIR.glob("*.sh"))
+
+
+def apply_carried_fixes(console: Console) -> None:
+    console.boot_to_multiuser()
+    console.shell(f"hostname {config.HOSTNAME}")
+    console.set_clock()
+    for fix in carried_fixes():
+        console.copy_local_file(fix, CARRIED_SCRIPT, "root", "wheel", "0644")
+        console.shell(f"sh {CARRIED_SCRIPT}")
+    console.shell(f"rm -f {CARRIED_SCRIPT}")
     console.shell("sync")
     console.halt()
 

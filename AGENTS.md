@@ -58,8 +58,8 @@
 - Use Google shell style.
 - Run shellcheck.  Ask before muting a warning; sometimes an exception
   is warranted.
-- Exception: the 2.11BSD guest's `/bin/sh` scripts (`bsd/custom/`,
-  `bsd/defaults/`, such as `rc`, `rc.conf`, `rc.local`).  Keep them
+- Exception: the 2.11BSD guest's `/bin/sh` scripts (`bsd/carried/`,
+  `bsd/custom/`, `bsd/defaults/`, such as `rc`, `rc.conf`, `rc.local`).  Keep them
   close to upstream 2.11BSD; no Google style, no shellcheck.
 
 ## Working style

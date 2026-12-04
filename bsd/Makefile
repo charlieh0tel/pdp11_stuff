@@ -54,6 +54,10 @@ NAT_PORT ?= 2323
 SIMULATOR_DEPENDENCIES := $(filter $(OPEN_SIMH),$(SIMULATOR))
 
 stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
+# The stages that the default image and the site machines come from, as
+# numbered in bsdbuild/__main__.py.
+DEFAULT_STAGE := 7
+SITE_STAGE := 8
 # The site step's blank /home, which each machine's home disk starts from.
 SITE_HOME := $(BUILD)/stages/$(DIST).home.ra92
 
@@ -68,6 +72,7 @@ SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
 	rc.local rc.conf hosts hosts.allow networks ntp.conf resolv.conf \
 	pacific sendmail.cf ttys)
 DOT_FILES := $(addprefix custom/home/ch/,.login .plan .profile .tcshrc)
+CARRIED_FILES := $(wildcard carried/*.sh)
 
 .PHONY: all default sysroot simh $(MACHINES) $(RUN_MACHINES) $(RUN_LAN_MACHINES) \
 	run-default release smoke prlabel check clean distclean
@@ -96,7 +101,8 @@ $(call stage,2): $(call stage,1) $(BASE_SOURCES)
 $(call stage,3): $(call stage,2) $(BASE_SOURCES) $(BOOT_FILES)
 $(call stage,4): $(call stage,3) $(BASE_SOURCES)
 $(call stage,5): $(call stage,4) $(BASE_SOURCES)
-$(call stage,6): $(call stage,5) $(BASE_SOURCES) $(DEFAULT_FILES)
+$(call stage,6): $(call stage,5) $(BASE_SOURCES) $(CARRIED_FILES)
+$(call stage,$(DEFAULT_STAGE)): $(call stage,6) $(BASE_SOURCES) $(DEFAULT_FILES)
 
 $(call stage,%): | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	mkdir -p $(@D)
@@ -105,23 +111,23 @@ $(call stage,%): | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	uv run python -m bsdbuild $(SIMULATOR) $* $(TAPE) $@.tmp
 	mv $@.tmp $@
 
-$(call stage,7) $(SITE_HOME) &: $(call stage,6) $(BASE_SOURCES) \
-		bsdbuild/customize.py $(SITE_FILES) $(DOT_FILES) \
+$(call stage,$(SITE_STAGE)) $(SITE_HOME) &: $(call stage,$(DEFAULT_STAGE)) \
+		$(BASE_SOURCES) bsdbuild/customize.py $(SITE_FILES) $(DOT_FILES) \
 		| $(TAPE) $(SIMULATOR_DEPENDENCIES)
-	rm -f $(call stage,7).tmp $(SITE_HOME).tmp
-	cp --sparse=always $(call stage,6) $(call stage,7).tmp
-	uv run python -m bsdbuild $(SIMULATOR) 7 $(TAPE) $(call stage,7).tmp \
-		$(SITE_HOME).tmp
+	rm -f $(call stage,$(SITE_STAGE)).tmp $(SITE_HOME).tmp
+	cp --sparse=always $(call stage,$(DEFAULT_STAGE)) $(call stage,$(SITE_STAGE)).tmp
+	uv run python -m bsdbuild $(SIMULATOR) $(SITE_STAGE) $(TAPE) \
+		$(call stage,$(SITE_STAGE)).tmp $(SITE_HOME).tmp
 	mv $(SITE_HOME).tmp $(SITE_HOME)
-	mv $(call stage,7).tmp $(call stage,7)
+	mv $(call stage,$(SITE_STAGE)).tmp $(call stage,$(SITE_STAGE))
 
 # One machine's disks, from copies of the site step's.
 define machine_rule
-$(call machine_disk,$(1)) $(call machine_home,$(1)) &: $(call stage,7) \
-		$(SITE_HOME) $(BUILD_SOURCES) bsdbuild/machine.py custom/hosts \
-		| $(TAPE) $(SIMULATOR_DEPENDENCIES)
+$(call machine_disk,$(1)) $(call machine_home,$(1)) &: \
+		$(call stage,$(SITE_STAGE)) $(SITE_HOME) $(BUILD_SOURCES) \
+		bsdbuild/machine.py custom/hosts | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	rm -f $(call machine_disk,$(1)).tmp $(call machine_home,$(1)).tmp
-	cp --sparse=always $(call stage,7) $(call machine_disk,$(1)).tmp
+	cp --sparse=always $(call stage,$(SITE_STAGE)) $(call machine_disk,$(1)).tmp
 	cp --sparse=always $(SITE_HOME) $(call machine_home,$(1)).tmp
 	uv run python -m bsdbuild.machine $(SIMULATOR) $(1) $(TAPE) \
 		$(call machine_disk,$(1)).tmp $(call machine_home,$(1)).tmp
@@ -130,7 +136,7 @@ $(call machine_disk,$(1)) $(call machine_home,$(1)) &: $(call stage,7) \
 endef
 $(foreach machine,$(MACHINES),$(eval $(call machine_rule,$(machine))))
 
-$(DEFAULT_DISK): $(call stage,6)
+$(DEFAULT_DISK): $(call stage,$(DEFAULT_STAGE))
 	mkdir -p $(@D)
 	cp --sparse=always $< $@
 

@@ -32,7 +32,7 @@ and a C compiler.  `make check` also requires `shellcheck`.  `prlabel` requires 
 | `dl/` | The tape and the Open SIMH source |
 | `build/` | The default image, each machine's system disk (`2.11BSD_patchN-NAME.ra92`) and home disk (`2.11BSD_patchN-NAME-home.ra92`), the sysroot, `prlabel` and `release/` |
 | `build/open-simh-COMMIT/` | Open SIMH's `pdp11` |
-| `build/stages/` | The stage images, and stage 7's blank home disk |
+| `build/stages/` | The stage images, and stage 8's blank home disk |
 
 ## Build steps
 
@@ -47,14 +47,15 @@ step when its image is older than its prerequisites.
 | 3 | Creates `/home` and `/usr`, extracts `/usr` and the kernel source, and installs `/etc/fstab` and `/etc/rc.conf` | `steps.py` | `defaults/rc.conf` |
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
-| 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
-| 7 | Relabels the system disk without `/home`, makes `/home` on a blank home disk, and applies the site kernel and shared configuration | `customize.py` | `custom/` |
-| Machine | Sets `hostname=` and `address=` in `/etc/rc.conf` on a copy of stage 7's system disk, and writes `ch`'s `.forward` on a copy of its home disk | `machine.py` | `custom/hosts` |
+| 6 | Runs the carried fixes; see Carried fixes | `steps.py` | `carried/` |
+| 7 | Builds the networked `DEFAULT` kernel and network setup; the default image | `steps.py` | `defaults/` |
+| 8 | Relabels the system disk without `/home`, makes `/home` on a blank home disk, and applies the site kernel and shared configuration | `customize.py` | `custom/` |
+| Machine | Sets `hostname=` and `address=` in `/etc/rc.conf` on a copy of stage 8's system disk, and writes `ch`'s `.forward` on a copy of its home disk | `machine.py` | `custom/hosts` |
 
 The machines share an image except for those lines.  The address is the
 machine's in `custom/hosts`, so bringing up the network needs no name lookup.
 Root is aliased to `ch`, whose `.forward` sends to `ch+NAME@murgatroid.com`.
-Stage 7 alone has no name, address or `.forward`.
+Stage 8 alone has no name, address or `.forward`.
 
 ## Site user
 
@@ -80,6 +81,18 @@ connections.
 
 The distribution's versions of files in `defaults/` and `custom/` are on
 the tape, `TAPE_URL` in the `Makefile`.
+
+## Carried fixes
+
+Fixes to the distribution that the build carries until upstream has them:
+guest `/bin/sh` scripts in `carried/`, run in name order by stage 6, before
+the `DEFAULT` kernel build, so every image has them.  Each names its upstream
+report in an `# Upstream:` line, and fails if what it fixes is already fixed,
+so that a new patch level shows which to remove.
+
+| Fix | Change | Upstream |
+|---|---|---|
+| `001-var-tmp.sh` | Links `/var/tmp`, PL500's `P_tmpdir`, to `/usr/tmp` | Reported 2026-12-04 |
 
 ## Disk layout
 

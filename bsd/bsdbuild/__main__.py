@@ -19,6 +19,7 @@ STEPS = (
     steps.build_usr,
     steps.check_root,
     steps.extract_usr_src,
+    steps.apply_carried_fixes,
     steps.build_default,
     customize,
 )
