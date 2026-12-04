@@ -68,7 +68,7 @@ BASE_SOURCES := $(BUILD_SOURCES) bsdbuild/steps.py
 BOOT_FILES := defaults/rc.conf
 DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
 	hosts)
-SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
+SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab \
 	rc.local rc.conf hosts hosts.allow networks ntp.conf resolv.conf \
 	pacific sendmail.cf ttys)
 DOT_FILES := $(addprefix custom/home/ch/,.login .plan .profile .tcshrc)

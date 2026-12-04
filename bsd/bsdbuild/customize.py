@@ -128,7 +128,6 @@ def customize(console: Console) -> None:
     install_kernel(console, "MURGATROID", CUSTOM_DIR)
     console.copy_local_file(CUSTOM_DIR / "dtab", "/etc/dtab", "root", "wheel", "0644")
 
-    console.copy_local_file(CUSTOM_DIR / "rc", "/etc/rc", "root", "wheel", "0644")
     console.copy_local_file(
         CUSTOM_DIR / "rc.local", "/etc/rc.local", "root", "wheel", "0755"
     )
