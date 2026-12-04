@@ -195,5 +195,10 @@ release.
 Tape: <https://www.tuhs.org/Archive/Distributions/UCB/2BSD/>, in the
 directory for the `PATCHLEVEL` set in the `Makefile`.
 
+Newer patches and install tapes: <ftp://ftp.2bsd.com/2.11BSD/>, the
+official site.  The `2bsd-upstream` skill
+(`.claude/skills/2bsd-upstream/`) lists what is newer than
+`PATCHLEVEL`.
+
 Licenses: `licenses/`, from the w11 project's 2.11BSD kit
 (`retro11.de/data/oc_w11/oskits/211bsd_rpset.tgz`).
