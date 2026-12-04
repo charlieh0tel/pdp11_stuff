@@ -10,7 +10,7 @@ OPTS=-DMURGATROID -DUCB_METER -DINET -DUCB_CLIST
 # software without specific prior written permission. This software
 # is provided ``as is'' without express or implied warranty.
 #
-#	2.10	(2.11BSD GTE) 1997/11/28
+#	2.12	(2.11BSD) 2026/2/28
 #
 #########################################################
 # Networking, separate I/D kernel			#
@@ -26,7 +26,6 @@ N4=	../netns
 N6=	../pdpif
 S=	../sys
 U=	../pdpuba
-MB=	../pdpmba
 
 DEFS=	-DKERNEL ${OPTS} -I. -I${H}
 CFLAGS=	-O ${DEFS}
@@ -36,7 +35,7 @@ AS=	/bin/as -V
 ED=	/bin/ed
 SED=	/bin/sed
 
-SUB=	sys pdp pdpuba pdpmba net pdpnet
+SUB=	sys pdp pdpuba net pdpnet
 
 # GENERAL RULES:
 # scb.o MUST be loaded first, param.o MUST be loaded last,
@@ -110,10 +109,10 @@ unix: ${SUB} ${KERNOBJ} d.unix.o checksys
 	size unix
 	@echo Compacting symbol table
 	-symcompact unix
-	@echo Compacting strings table
-	-strcompact unix
 	@echo rearranging symbols
 	-symorder ../pdp/symbols.sort unix
+	@echo Compacting strings table
+	-strcompact unix
 	./checksys unix
 
 # d.netnix.o must be the last object file in the dependency list!
@@ -122,10 +121,10 @@ netnix: d.netnix.o
 	size netnix
 	@echo Compacting symbol table
 	-symcompact netnix
-	@echo Compacting strings table - this will take a few minutes
-	-strcompact netnix
 	@echo rearranging symbols
 	-symorder ../pdp/symbols.sort netnix
+	@echo Compacting strings table - this will take a few minutes
+	-strcompact netnix
 
 # Resolve all references between the kernel and the net.  Always regenerate!!!
 # This was a constant source of problems during development.  Should really
@@ -161,7 +160,7 @@ checksys: ../conf/checksys.c
 netbind: ../conf/netbind.c
 	${CC} ${CFLAGS} -o $@ ../conf/netbind.c
 
-sys pdp pdpuba pdpmba:
+sys pdp pdpuba:
 	make -f Make.$@ I=${I} H=${H} M=${M} AS="${AS}" CPP="${CPP}" \
 	    CFLAGS="${CFLAGS}" SED="${SED}"
 
@@ -175,8 +174,8 @@ clean:
 	rm -f netnix netbind d.unix.s d.netnix.s
 
 install:
-	install -c -o root -g kmem -m 744 unix ${DESTDIR}/unix
-	install -c -o root -g kmem -m 744 netnix ${DESTDIR}/netnix
+	install -c -o root -g kmem -m 744 unix /unix
+	install -c -o root -g kmem -m 744 netnix /netnix
 
 depend: FRC
 	for i in ${SUB}; do \
@@ -184,7 +183,7 @@ depend: FRC
 	mkdep ${CFLAGS} param.c ioconf.c ../conf/checksys.c ../conf/netbind.c
 
 TAGSFILE= ${S}/tags
-TLIST=	${H} ${I} ${N1} ${N2} ${N3} ${N4} ${N5} ${N6} ${M} ${S} ${U} ${MB} ${SS}
+TLIST=	${H} ${I} ${N1} ${N2} ${N3} ${N4} ${N5} ${N6} ${M} ${S} ${U} ${SS}
 
 tags: FRC
 	rm -f ${TAGSFILE}

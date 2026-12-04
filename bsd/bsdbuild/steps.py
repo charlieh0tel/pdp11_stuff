@@ -20,7 +20,6 @@ TAPE_RESTOR = "ts(0,3)"
 TAPE_ROOT_DUMP = "ts(0,5)"
 STANDALONE_DISK = "ra(0,0)"
 DISK_KERNEL = "ra(0,0,0)unix"
-ROOT_CRONTAB = "/var/cron/tabs/root"
 TAPE_DEVICE = "/dev/rmt12"
 
 # Tape file numbers, counted from the rewound tape.
@@ -153,6 +152,10 @@ def build_usr(console: Console) -> None:
     console.write_file(
         "/etc/fstab", config.fstab().encode("ascii"), "root", "wheel", "0644"
     )
+    # /etc/rc stops short of multiuser until rc.conf says it is configured.
+    console.copy_local_file(
+        DEFAULTS_DIR / "rc.conf", "/etc/rc.conf", "root", "wheel", "0644"
+    )
     console.shell("sync")
     console.halt()
 
@@ -200,13 +203,6 @@ def build_default(console: Console) -> None:
     console.shell("rm -f /*.core")
     console.shell("rm /disklabel")
     console.shell("rm /toyset")
-    console.shell("rm /etc/dtab.save")
-    # The distribution's root crontab runs "ntp -s moe", a host on the network
-    # the distribution was made on.
-    console.shell("crontab -r")
-    console.shell(f"test ! -f {ROOT_CRONTAB}")
-    # The hashed host table that mkhosts builds; libc's resolver never reads it.
-    console.shell("rm /etc/hosts.dir /etc/hosts.pag")
 
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")
@@ -219,10 +215,9 @@ def build_default(console: Console) -> None:
     for target in ("std", "pty", "local", "lp0"):
         console.shell(f"./MAKEDEV {target}")
 
-    for name in ("hosts", "netstart"):
-        console.copy_local_file(
-            DEFAULTS_DIR / name, f"/etc/{name}", "root", "wheel", "0644"
-        )
+    console.copy_local_file(
+        DEFAULTS_DIR / "hosts", "/etc/hosts", "root", "wheel", "0644"
+    )
     console.shell("mv /etc/inetd.conf /etc/inetd.conf.wrappers")
     console.shell("mv /etc/inetd.conf.nowrappers /etc/inetd.conf")
 

@@ -96,8 +96,8 @@ def customize(console: Console) -> None:
         "hosts",
         "hosts.allow",
         "networks",
-        "netstart",
         "ntp.conf",
+        "rc.conf",
         "resolv.conf",
         "sendmail.cf",
     ):

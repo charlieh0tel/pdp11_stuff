@@ -110,7 +110,6 @@ NTS		1		# TS11
 
 NTMSCP		0		# TMSCP controllers
 NTMS		0		# TMSCP drives
-TMSCP_DEBUG	NO		# debugging code in TMSCP drive (EXPENSIVE)
 
 #########################################
 # PERIPHERALS: TERMINALS		#
@@ -124,6 +123,7 @@ CS02		NO		# DH units above are really Emulex CS02
 				# boards on a 22bit Qbus.
 NDM		0		# DM11; NDM is in units of boards (16 each)
 NDHU		0		# DHU11
+NDHUL		16		# No. of lines per DHU11
 NDHV		0		# DHV11
 NDZ		0		# DZ11; NDZ is in units of boards (8 each)
 
@@ -174,7 +174,6 @@ ENABLE34	NO		# if have the ENABLE34 board
 NCSS		0		# DEC/CSS IMP11-A ARPAnet IMP interface
 NDMC		0		# DMC11
 NEN		0		# Xerox prototype (3 Mb) Ethernet
-NHY		0		# Hyperchannel
 NS		0		# Xerox NS (XNS)
 NSRI		0		# SRI DR11c ARPAnet IMP
 NTB		0		# RS232 interface for Genisco/Hitachi tablets

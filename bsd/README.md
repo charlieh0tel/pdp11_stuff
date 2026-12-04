@@ -19,7 +19,7 @@ and a C compiler.  `make check` also requires `shellcheck`.  `prlabel` requires 
 | `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT` |
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
-| `make release` | Packages the default image, `nat.ini`, `test.ini`, `build-simh.sh`, `open-simh.commit` (`OPEN_SIMH_COMMIT`), the licenses, the sysroot and `SHA256SUMS` in `build/release/`; the image and sysroot names carry `git describe` of the newest `bsd-pl457-r*` tag, such as `2.11BSD_patch457-r3-default.ra92.xz` at tag `bsd-pl457-r3` or `2.11BSD_patch457-r3-4-g2a7c7b6-sysroot.tar.xz` four commits later, ending `-dirty` with uncommitted changes |
+| `make release` | Packages the default image, `nat.ini`, `test.ini`, `build-simh.sh`, `open-simh.commit` (`OPEN_SIMH_COMMIT`), the licenses, the sysroot and `SHA256SUMS` in `build/release/`; the image and sysroot names carry `git describe` of the newest `bsd-pl500-r*` tag, such as `2.11BSD_patch500-r3-default.ra92.xz` at tag `bsd-pl500-r3` or `2.11BSD_patch500-r3-4-g2a7c7b6-sysroot.tar.xz` four commits later, ending `-dirty` with uncommitted changes |
 | `make smoke` | Boots a copy of the default image; checks its label against `bsdbuild/config.py` and each file system with `fsck -f -n` in single-user mode, failing on any report line a sound file system does not give, then logs in over telnet and checks the mounts |
 | `make simh` | Runs `build-simh.sh`, which fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `SIMULATOR` for every build and run; set `SIMULATOR` to use another SIMH `pdp11`, with NAT networking for `run-lan-*` and `smoke` |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
@@ -44,12 +44,12 @@ step when its image is older than its prerequisites.
 | 0 | Writes the disk label | `steps.py` | |
 | 1 | Restores root from tape | `steps.py` | |
 | 2 | Installs the boot block | `steps.py` | |
-| 3 | Creates `/home` and `/usr`, and extracts `/usr` and the kernel source | `steps.py` | |
+| 3 | Creates `/home` and `/usr`, extracts `/usr` and the kernel source, and installs `/etc/fstab` and `/etc/rc.conf` | `steps.py` | `defaults/rc.conf` |
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
 | 7 | Applies the site label, kernel and shared configuration | `customize.py` | `custom/` |
-| Machine | Sets `hostname=` and `address=` in `/etc/netstart`, and writes `ch`'s `.forward`, on a copy of stage 7 | `machine.py` | `custom/hosts` |
+| Machine | Sets `hostname=` and `address=` in `/etc/rc.conf`, and writes `ch`'s `.forward`, on a copy of stage 7 | `machine.py` | `custom/hosts` |
 
 The machines share an image except for those lines.  The address is the
 machine's in `custom/hosts`, so bringing up the network needs no name lookup.
@@ -108,9 +108,7 @@ image.  A different report would only reach into `f`.  Check with the
 | Disk label | `2BSD11`; see Disk layout |
 | Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
 | Login | `root`, no password |
-| Root crontab | None; the distribution's runs `ntp -s moe` |
-| `/etc/hosts.dir`, `/etc/hosts.pag` | None; `mkhosts` output, which libc's resolver never reads |
-| Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network) |
+| Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network), set in `/etc/rc.conf` |
 
 To boot it with telnet on host port 2323, using a simulator with NAT
 networking such as Open SIMH:
@@ -147,8 +145,8 @@ that starts as an empty file, and reads the archive from that file:
 
 | File in `build/` | Contents |
 |---|---|
-| `2.11BSD_patch457-sysroot.tar.xz` | The files, plain, sorted, owned by root, with their modes and times; no time is later than the newest upstream file's |
-| `2.11BSD_patch457-sysroot.sha256` | Each file's SHA-256, in `sha256sum` format |
+| `2.11BSD_patch500-sysroot.tar.xz` | The files, plain, sorted, owned by root, with their modes and times; no time is later than the newest upstream file's |
+| `2.11BSD_patch500-sysroot.sha256` | Each file's SHA-256, in `sha256sum` format |
 
 Every build from the same tape gives the same tarball, and `make sysroot`
 fails, removing its output, unless the tarball's SHA-256 is

@@ -30,7 +30,7 @@ def test_site_hosts_has_both_machines() -> None:
     assert addresses["pdp1183"] == "10.0.0.83"
 
 
-def test_site_netstart_leaves_each_setting_empty_once() -> None:
-    lines = (CUSTOM_DIR / "netstart").read_text().splitlines()
+def test_site_rc_conf_leaves_each_setting_empty_once() -> None:
+    lines = (CUSTOM_DIR / "rc.conf").read_text().splitlines()
     for setting in PER_MACHINE_SETTINGS:
         assert [line for line in lines if line.startswith(setting)] == [setting]

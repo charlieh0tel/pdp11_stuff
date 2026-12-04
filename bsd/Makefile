@@ -1,10 +1,10 @@
 # Builds a customized 2.11BSD disk image.  Each build step produces its own
 # stage image from the previous one, so a change reruns only what it affects.
 
-PATCHLEVEL := 457
-TAPE_URL := https://www.tuhs.org/Archive/Distributions/UCB/2BSD/2.11BSD_patch$(PATCHLEVEL)/tape0.bz2
+PATCHLEVEL := 500
+TAPE_URL := ftp://ftp.2bsd.com/2.11BSD/PL$(PATCHLEVEL).tap.bz2
 # The decompressed tape's SHA-256.
-TAPE_SHA256 := dcfb4d30228e441215d8845b2d372695f295445da8141bde308c6f425e6e19ea
+TAPE_SHA256 := abdb342bbf94e15b4fc8a44d0e0292493585fbab216aa29ee8a4aa284c0fd36f
 DIST := 2.11BSD_patch$(PATCHLEVEL)
 # Downloads, kept by every clean.
 DL := dl
@@ -24,9 +24,9 @@ SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
 SYSROOT_TRANSFER := $(BUILD)/$(DIST)-sysroot-transfer.ra92
 # The sysroot tarball's SHA-256.  Programs are built against this tarball, so
 # a change to it must be deliberate: update this with the change.
-SYSROOT_SHA256 := d1b8e6309156937ecd6e128f2f7cc7ab1bf5a684214248068582de19de067791
+SYSROOT_SHA256 := 2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd
 RELEASE := $(BUILD)/release
-# The release name from git describe: r3 at tag bsd-pl457-r3, r3-4-gHASH four
+# The release name from git describe: r3 at tag bsd-pl500-r3, r3-4-gHASH four
 # commits later, ending -dirty with uncommitted changes.  Set only when used.
 RELEASE_TAG_PREFIX := bsd-pl$(PATCHLEVEL)-
 RELEASE_VERSION = $(patsubst $(RELEASE_TAG_PREFIX)%,%,$(shell git describe \
@@ -51,10 +51,12 @@ stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
 BUILD_SOURCES := build.ini bsdbuild/__main__.py bsdbuild/config.py \
 	bsdbuild/console.py
 BASE_SOURCES := $(BUILD_SOURCES) bsdbuild/steps.py
+# Read before the first multiuser boot.
+BOOT_FILES := defaults/rc.conf
 DEFAULT_FILES := $(addprefix defaults/,DEFAULT DEFAULT.Makefile MAKEDEV.local \
-	hosts netstart)
+	hosts)
 SITE_FILES := $(addprefix custom/,MURGATROID MURGATROID.Makefile dtab rc \
-	rc.local hosts hosts.allow networks netstart ntp.conf resolv.conf \
+	rc.local rc.conf hosts hosts.allow networks ntp.conf resolv.conf \
 	pacific sendmail.cf ttys)
 DOT_FILES := $(addprefix custom/home/ch/,.login .plan .profile .tcshrc)
 
@@ -82,7 +84,7 @@ $(OPEN_SIMH):
 $(call stage,0): $(BASE_SOURCES)
 $(call stage,1): $(call stage,0) $(BASE_SOURCES)
 $(call stage,2): $(call stage,1) $(BASE_SOURCES)
-$(call stage,3): $(call stage,2) $(BASE_SOURCES)
+$(call stage,3): $(call stage,2) $(BASE_SOURCES) $(BOOT_FILES)
 $(call stage,4): $(call stage,3) $(BASE_SOURCES)
 $(call stage,5): $(call stage,4) $(BASE_SOURCES)
 $(call stage,6): $(call stage,5) $(BASE_SOURCES) $(DEFAULT_FILES)

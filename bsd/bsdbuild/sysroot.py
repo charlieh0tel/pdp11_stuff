@@ -28,10 +28,10 @@ TRANSFER_DISK = "ra1"
 # With no label, the driver makes partition a cover the whole disk.
 TRANSFER_DEVICE = f"/dev/r{TRANSFER_DISK}a"
 OWNER_ID = 0
-# The newest upstream file's time (usr/include/sys/mount.h, patch level 457):
-# 2019-11-18 13:57:12 UTC.  Files that the build generates, such as
+# The newest upstream file's time (usr/include/sys/param.h, patch level 500):
+# 2026-10-31 03:00:41 UTC.  Files that the build generates, such as
 # sys/localopts.h, get this instead of their build time.
-NEWEST_UPSTREAM_MTIME = 1574085432
+NEWEST_UPSTREAM_MTIME = 1793415641
 XZ_PRESET: Final = 9
 
 

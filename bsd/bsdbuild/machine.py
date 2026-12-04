@@ -12,8 +12,8 @@ from bsdbuild.console import ConsoleError, simulator
 from bsdbuild.customize import CUSTOM_DIR, USER_HOME, USER_NAME
 
 HOSTS_FILE = CUSTOM_DIR / "hosts"
-NETSTART = "/etc/netstart"
-NEW_NETSTART = "/tmp/netstart"
+RC_CONF = "/etc/rc.conf"
+NEW_RC_CONF = "/tmp/rc.conf"
 FORWARD_FILE = f"{USER_HOME}/.forward"
 MAIL_DOMAIN = "murgatroid.com"
 
@@ -42,18 +42,18 @@ def _set_identity(
     settings = {"hostname": name, "address": address}
     home = config.HOME
     with simulator(program, tape, disk) as console:
-        # Single-user, because this image's netstart has no name to start with.
+        # Single-user, because this image's rc.conf has no name to start with.
         console.boot_to_single_user("rq0")
         expressions = " ".join(
             f"-e 's/^{variable}=.*/{variable}={value}/'"
             for variable, value in settings.items()
         )
-        console.shell(f"sed {expressions} {NETSTART} > {NEW_NETSTART}")
+        console.shell(f"sed {expressions} {RC_CONF} > {NEW_RC_CONF}")
         for variable, value in settings.items():
-            console.shell(f"grep '^{variable}={value}$' {NEW_NETSTART}")
+            console.shell(f"grep '^{variable}={value}$' {NEW_RC_CONF}")
         # cp keeps the owner and mode of the existing file.
-        console.shell(f"cp {NEW_NETSTART} {NETSTART}")
-        console.shell(f"rm {NEW_NETSTART}")
+        console.shell(f"cp {NEW_RC_CONF} {RC_CONF}")
+        console.shell(f"rm {NEW_RC_CONF}")
         # chown is on /usr.
         for partition in (config.USR, home):
             console.shell(f"mount /dev/{partition.device} {partition.mount}")
