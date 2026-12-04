@@ -192,8 +192,7 @@ release.
 
 ## Source
 
-Tape: <https://www.tuhs.org/Archive/Distributions/UCB/2BSD/>, in the
-directory for the `PATCHLEVEL` set in the `Makefile`.
+Tape: `TAPE_URL` in the `Makefile`, checked against `TAPE_SHA256`.
 
 Newer patches and install tapes: <ftp://ftp.2bsd.com/2.11BSD/>, the
 official site.  The `2bsd-upstream` skill

@@ -2,6 +2,8 @@
 # stage image from the previous one, so a change reruns only what it affects.
 
 PATCHLEVEL := 457
+TAPE_URL := https://www.tuhs.org/Archive/Distributions/UCB/2BSD/2.11BSD_patch$(PATCHLEVEL)/tape0.bz2
+# The decompressed tape's SHA-256.
 TAPE_SHA256 := dcfb4d30228e441215d8845b2d372695f295445da8141bde308c6f425e6e19ea
 DIST := 2.11BSD_patch$(PATCHLEVEL)
 # Downloads, kept by every clean.
@@ -71,7 +73,7 @@ $(MACHINES): %: $(call machine_disk,%)
 
 $(TAPE):
 	mkdir -p $(@D)
-	./fetch.sh $(PATCHLEVEL) $(TAPE_SHA256) $@
+	./fetch.sh $(TAPE_URL) $(TAPE_SHA256) $@
 
 # + passes make's job slots to the make inside the script.
 $(OPEN_SIMH):
