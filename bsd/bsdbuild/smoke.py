@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 from bsdbuild import config
@@ -31,7 +32,6 @@ FSCK_SOUND_PATTERNS = (
     r"^[0-9]* files, [0-9]* used, [0-9]* free$",
     r"^Marking file system clean$",
 )
-MOUNTED = tuple(partition for partition in config.PARTITIONS if partition.mount)
 
 
 def label_pattern(partition: config.Partition) -> str:
@@ -52,17 +52,24 @@ def mount_pattern(partition: config.Partition) -> str:
     return f"^/dev/{partition.device} on {partition.mount}$"
 
 
-def _check_label(console: Console) -> None:
-    console.shell(f"disklabel {config.ROOT_DISK} | grep 'label: {config.LABEL}'")
-    for partition in config.PARTITIONS:
-        console.shell(
-            f"disklabel {config.ROOT_DISK} | grep '{label_pattern(partition)}'"
-        )
+def mounted(partitions: Sequence[config.Partition]) -> list[config.Partition]:
+    """Returns the partitions that /etc/fstab mounts."""
+    return [partition for partition in partitions if partition.mount]
 
 
-def _check_file_systems(console: Console) -> None:
+def _check_label(
+    console: Console, disk: str, label: str, partitions: Sequence[config.Partition]
+) -> None:
+    console.shell(f"disklabel {disk} | grep 'label: {label}'")
+    for partition in partitions:
+        console.shell(f"disklabel {disk} | grep '{label_pattern(partition)}'")
+
+
+def _check_file_systems(
+    console: Console, partitions: Sequence[config.Partition]
+) -> None:
     # In single-user, with only the root mounted, read-only checks.
-    for partition in MOUNTED:
+    for partition in mounted(partitions):
         console.shell(
             # -f checks a clean file system too; -t names the scratch file
             # rather than prompting for it only when one is needed.
@@ -79,22 +86,22 @@ def _check_file_systems(console: Console) -> None:
     console.shell(f"rm -f {FSCK_SCRATCH} {FSCK_REPORT} {FSCK_UNEXPECTED}")
 
 
-def _check_mounts(console: Console) -> None:
-    for partition in MOUNTED:
+def _check_mounts(console: Console, partitions: Sequence[config.Partition]) -> None:
+    for partition in mounted(partitions):
         console.shell(f"mount | grep '{mount_pattern(partition)}'")
 
 
 def run(simulator: str, disk: Path, port: int) -> None:
     with simh(simulator, CONFIG, disk, str(port)) as console:
         console.boot_to_single_user("rq0")
-        _check_label(console)
-        _check_file_systems(console)
+        _check_label(console, config.ROOT_DISK, config.LABEL, config.PARTITIONS)
+        _check_file_systems(console, config.PARTITIONS)
         console.continue_to_multiuser()
         with spawned("telnet", [TELNET_HOST, str(port)]) as remote:
             remote.answer(LOGIN_PROMPT, "root")
             remote.expect(SHELL_PROMPT)
             remote.shell(f"test `hostname` = {config.HOSTNAME}")
-        _check_mounts(console)
+        _check_mounts(console, config.PARTITIONS)
         console.shell("sync")
         console.halt()
         console.quit()

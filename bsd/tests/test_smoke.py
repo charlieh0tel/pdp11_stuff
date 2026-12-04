@@ -5,9 +5,9 @@ import pytest
 from bsdbuild import config
 from bsdbuild.smoke import (
     FSCK_SOUND_PATTERNS,
-    MOUNTED,
     label_pattern,
     mount_pattern,
+    mounted,
 )
 
 # Lines of disklabel's output for the default image.
@@ -35,10 +35,14 @@ def test_label_pattern_rejects_another_size() -> None:
 
 
 def test_mounted_partitions() -> None:
-    assert [partition.mount for partition in MOUNTED] == ["/", "/usr", "/home"]
+    assert [partition.mount for partition in mounted(config.PARTITIONS)] == [
+        "/",
+        "/usr",
+        "/home",
+    ]
 
 
-@pytest.mark.parametrize("partition", MOUNTED)
+@pytest.mark.parametrize("partition", mounted(config.PARTITIONS))
 def test_mount_pattern_matches_mount(partition: config.Partition) -> None:
     assert partition.mount is not None
     assert re.match(mount_pattern(partition), MOUNT_LINES[partition.mount])

@@ -1,5 +1,6 @@
 """Site settings and the layout of the disk."""
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 LABEL = "2BSD11"
@@ -37,9 +38,11 @@ SWAP_TYPE = "swap"
 
 @dataclass(frozen=True)
 class Partition:
-    """One disk label entry; start and size are in sectors.  mount is where
-    /etc/fstab mounts it, or None if it isn't mounted."""
+    """One disk label entry of disk, such as ra0; start and size are in
+    sectors.  mount is where /etc/fstab mounts it, or None if it isn't
+    mounted."""
 
+    disk: str
     letter: str
     start: int
     size: int
@@ -48,21 +51,21 @@ class Partition:
 
     @property
     def device(self) -> str:
-        return f"{ROOT_DISK}{self.letter}"
+        return f"{self.disk}{self.letter}"
 
 
 _usr_start = ROOT_SECTORS + SWAP_SECTORS
 _home_start = _usr_start + USR_SECTORS
 _spare_start = _home_start + HOME_SECTORS
 
-ROOT = Partition("a", 0, ROOT_SECTORS, FILE_SYSTEM, "/")
-SWAP = Partition("b", ROOT_SECTORS, SWAP_SECTORS, SWAP_TYPE)
-WHOLE = Partition("c", 0, LABEL_SECTORS, "unused")
-USR = Partition("d", _usr_start, USR_SECTORS, FILE_SYSTEM, "/usr")
-HOME = Partition("e", _home_start, HOME_SECTORS, FILE_SYSTEM, "/home")
+ROOT = Partition(ROOT_DISK, "a", 0, ROOT_SECTORS, FILE_SYSTEM, "/")
+SWAP = Partition(ROOT_DISK, "b", ROOT_SECTORS, SWAP_SECTORS, SWAP_TYPE)
+WHOLE = Partition(ROOT_DISK, "c", 0, LABEL_SECTORS, "unused")
+USR = Partition(ROOT_DISK, "d", _usr_start, USR_SECTORS, FILE_SYSTEM, "/usr")
+HOME = Partition(ROOT_DISK, "e", _home_start, HOME_SECTORS, FILE_SYSTEM, "/home")
 # The rest of the disk, with no file system, for later use.  Being last, it
 # also absorbs any difference from what the UC07 reports.
-SPARE = Partition("f", _spare_start, LABEL_SECTORS - _spare_start, "unused")
+SPARE = Partition(ROOT_DISK, "f", _spare_start, LABEL_SECTORS - _spare_start, "unused")
 # Every partition, in label order.
 PARTITIONS = (ROOT, SWAP, WHOLE, USR, HOME, SPARE)
 
@@ -78,6 +81,6 @@ def _fstab_line(partition: Partition) -> str | None:
     return f"{device}\t\t{partition.mount}\tufs\trw\t1\t{check_pass}\n"
 
 
-def fstab() -> str:
-    """Returns /etc/fstab for PARTITIONS."""
-    return "".join(line for partition in PARTITIONS if (line := _fstab_line(partition)))
+def fstab(partitions: Sequence[Partition] = PARTITIONS) -> str:
+    """Returns /etc/fstab for partitions."""
+    return "".join(line for partition in partitions if (line := _fstab_line(partition)))
