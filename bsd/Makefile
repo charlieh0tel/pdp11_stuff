@@ -2,7 +2,8 @@
 # stage image from the previous one, so a change reruns only what it affects.
 
 PATCHLEVEL := 500
-TAPE_URL := ftp://ftp.2bsd.com/2.11BSD/PL$(PATCHLEVEL).tap.bz2
+# ftp.2bsd.com is the official site, but GitHub runners cannot reach it.
+TAPE_URL := https://www.tuhs.org/Archive/Distributions/UCB/2BSD/2.11BSD_patch$(PATCHLEVEL)/PL$(PATCHLEVEL).tap.bz2
 # The decompressed tape's SHA-256.
 TAPE_SHA256 := abdb342bbf94e15b4fc8a44d0e0292493585fbab216aa29ee8a4aa284c0fd36f
 DIST := 2.11BSD_patch$(PATCHLEVEL)

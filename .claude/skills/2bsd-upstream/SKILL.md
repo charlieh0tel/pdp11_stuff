@@ -40,6 +40,10 @@ retro11.de can lag, so check this site.
 
 4. For any `PL<N>.tap.bz2` with N above PATCHLEVEL, show its size and
    date and read `PL<N>readme.txt`.
+   The build fetches tapes from the TUHS mirror, since GitHub runners
+   cannot reach ftp.2bsd.com: say whether
+   `https://www.tuhs.org/Archive/Distributions/UCB/2BSD/2.11BSD_patch<N>/PL<N>.tap.bz2`
+   exists yet.
 
 5. Report one table: patch, date, size, subject.  Then name the newest
    install tape and say whether the build could start from it instead
