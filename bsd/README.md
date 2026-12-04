@@ -78,8 +78,8 @@ mail to any other host goes to the relay.  `rc.local` starts
 `sendmail -q1h` without `-bd`, so it runs the queue hourly and accepts no
 connections.
 
-`custom/orig/` holds the distribution's versions of files in `defaults/`
-and `custom/`.
+The distribution's versions of files in `defaults/` and `custom/` are on
+the tape, `TAPE_URL` in the `Makefile`.
 
 ## Disk layout
 
