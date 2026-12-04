@@ -21,6 +21,8 @@ TAPE_ROOT_DUMP = "ts(0,5)"
 STANDALONE_DISK = "ra(0,0)"
 DISK_KERNEL = "ra(0,0,0)unix"
 TAPE_DEVICE = "/dev/rmt12"
+# The default image's time zone, in /usr/share/zoneinfo.
+TIME_ZONE = "GMT"
 
 # Tape file numbers, counted from the rewound tape.
 TAPE_FILE_USR = 6
@@ -203,6 +205,10 @@ def build_default(console: Console) -> None:
     console.shell("rm -f /*.core")
     console.shell("rm /disklabel")
     console.shell("rm /toyset")
+    # The distribution's /etc/localtime is US/Central.  cp keeps the owner and
+    # mode of the existing file.
+    console.shell(f"cp /usr/share/zoneinfo/{TIME_ZONE} /etc/localtime")
+    console.shell(f"date | grep ' {TIME_ZONE} '")
 
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")

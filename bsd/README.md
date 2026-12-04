@@ -108,6 +108,7 @@ image.  A different report would only reach into `f`.  Check with the
 | Disk label | `2BSD11`; see Disk layout |
 | Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
 | Login | `root`, no password |
+| Time zone | GMT |
 | Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network), set in `/etc/rc.conf` |
 
 To boot it with telnet on host port 2323, using a simulator with NAT
