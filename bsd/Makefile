@@ -13,12 +13,17 @@ DL := dl
 BUILD := build
 TAPE := $(DL)/$(DIST).tape0
 MACHINES := pdp1153 pdp1183
+# Each machine's system disk and home disk.
 machine_disk = $(BUILD)/$(DIST)-$(1).ra92
-MACHINE_DISKS := $(foreach machine,$(MACHINES),$(call machine_disk,$(machine)))
+machine_home = $(BUILD)/$(DIST)-$(1)-home.ra92
 RUN_MACHINES := $(addprefix run-,$(MACHINES))
 RUN_LAN_MACHINES := $(addprefix run-lan-,$(MACHINES))
 DEFAULT_DISK := $(BUILD)/$(DIST)-default.ra92
 SMOKE_DISK := $(BUILD)/$(DIST)-smoke.ra92
+# The site machine that make smoke checks, and copies of its disks.
+SMOKE_MACHINE := pdp1153
+SMOKE_SITE_DISK := $(BUILD)/$(DIST)-smoke-site.ra92
+SMOKE_SITE_HOME := $(BUILD)/$(DIST)-smoke-site-home.ra92
 SYSROOT := $(BUILD)/$(DIST)-sysroot.tar.xz
 SYSROOT_SUMS := $(BUILD)/$(DIST)-sysroot.sha256
 SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
@@ -49,6 +54,8 @@ NAT_PORT ?= 2323
 SIMULATOR_DEPENDENCIES := $(filter $(OPEN_SIMH),$(SIMULATOR))
 
 stage = $(BUILD)/stages/$(DIST).stage$(1).ra92
+# The site step's blank /home, which each machine's home disk starts from.
+SITE_HOME := $(BUILD)/stages/$(DIST).home.ra92
 
 BUILD_SOURCES := build.ini bsdbuild/__main__.py bsdbuild/config.py \
 	bsdbuild/console.py
@@ -73,7 +80,7 @@ sysroot: $(SYSROOT) $(SYSROOT_SUMS)
 
 simh: $(OPEN_SIMH)
 
-$(MACHINES): %: $(call machine_disk,%)
+$(MACHINES): %: $(call machine_disk,%) $(call machine_home,%)
 
 $(TAPE):
 	mkdir -p $(@D)
@@ -90,8 +97,6 @@ $(call stage,3): $(call stage,2) $(BASE_SOURCES) $(BOOT_FILES)
 $(call stage,4): $(call stage,3) $(BASE_SOURCES)
 $(call stage,5): $(call stage,4) $(BASE_SOURCES)
 $(call stage,6): $(call stage,5) $(BASE_SOURCES) $(DEFAULT_FILES)
-$(call stage,7): $(call stage,6) $(BASE_SOURCES) bsdbuild/customize.py \
-	$(SITE_FILES) $(DOT_FILES)
 
 $(call stage,%): | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	mkdir -p $(@D)
@@ -100,13 +105,30 @@ $(call stage,%): | $(TAPE) $(SIMULATOR_DEPENDENCIES)
 	uv run python -m bsdbuild $(SIMULATOR) $* $(TAPE) $@.tmp
 	mv $@.tmp $@
 
-$(MACHINE_DISKS): $(call machine_disk,%): $(call stage,7) $(BUILD_SOURCES) \
-	bsdbuild/machine.py custom/hosts | $(TAPE) $(SIMULATOR_DEPENDENCIES)
-	mkdir -p $(@D)
-	rm -f $@.tmp
-	cp --sparse=always $(call stage,7) $@.tmp
-	uv run python -m bsdbuild.machine $(SIMULATOR) $* $(TAPE) $@.tmp
-	mv $@.tmp $@
+$(call stage,7) $(SITE_HOME) &: $(call stage,6) $(BASE_SOURCES) \
+		bsdbuild/customize.py $(SITE_FILES) $(DOT_FILES) \
+		| $(TAPE) $(SIMULATOR_DEPENDENCIES)
+	rm -f $(call stage,7).tmp $(SITE_HOME).tmp
+	cp --sparse=always $(call stage,6) $(call stage,7).tmp
+	uv run python -m bsdbuild $(SIMULATOR) 7 $(TAPE) $(call stage,7).tmp \
+		$(SITE_HOME).tmp
+	mv $(SITE_HOME).tmp $(SITE_HOME)
+	mv $(call stage,7).tmp $(call stage,7)
+
+# One machine's disks, from copies of the site step's.
+define machine_rule
+$(call machine_disk,$(1)) $(call machine_home,$(1)) &: $(call stage,7) \
+		$(SITE_HOME) $(BUILD_SOURCES) bsdbuild/machine.py custom/hosts \
+		| $(TAPE) $(SIMULATOR_DEPENDENCIES)
+	rm -f $(call machine_disk,$(1)).tmp $(call machine_home,$(1)).tmp
+	cp --sparse=always $(call stage,7) $(call machine_disk,$(1)).tmp
+	cp --sparse=always $(SITE_HOME) $(call machine_home,$(1)).tmp
+	uv run python -m bsdbuild.machine $(SIMULATOR) $(1) $(TAPE) \
+		$(call machine_disk,$(1)).tmp $(call machine_home,$(1)).tmp
+	mv $(call machine_home,$(1)).tmp $(call machine_home,$(1))
+	mv $(call machine_disk,$(1)).tmp $(call machine_disk,$(1))
+endef
+$(foreach machine,$(MACHINES),$(eval $(call machine_rule,$(machine))))
 
 $(DEFAULT_DISK): $(call stage,6)
 	mkdir -p $(@D)
@@ -123,13 +145,15 @@ $(SYSROOT) $(SYSROOT_SUMS) &: $(DEFAULT_DISK) $(BUILD_SOURCES) \
 	echo "$(SYSROOT_SHA256)  $(SYSROOT)" | sha256sum --check --quiet \
 		|| { rm -f $(SYSROOT) $(SYSROOT_SUMS); exit 1; }
 
-$(RUN_MACHINES): run-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
-	$(SIMULATOR) build.ini $(TAPE) $<
+$(RUN_MACHINES): run-%: $(call machine_disk,%) $(call machine_home,%) \
+		| $(SIMULATOR_DEPENDENCIES)
+	$(SIMULATOR) site-console.ini $(call machine_disk,$*) $(call machine_home,$*)
 
 # A machine's address is the first field of its line in custom/hosts.
-$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) | $(SIMULATOR_DEPENDENCIES)
-	$(SIMULATOR) site.ini $< $(NAT_PORT) \
-		$$(awk '$$NF == "$*" { print $$1 }' custom/hosts)
+$(RUN_LAN_MACHINES): run-lan-%: $(call machine_disk,%) $(call machine_home,%) \
+		| $(SIMULATOR_DEPENDENCIES)
+	$(SIMULATOR) site.ini $(call machine_disk,$*) $(NAT_PORT) \
+		$$(awk '$$NF == "$*" { print $$1 }' custom/hosts) $(call machine_home,$*)
 
 run-default: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
 	$(SIMULATOR) build.ini $(TAPE) $(DEFAULT_DISK)
@@ -148,10 +172,16 @@ release: $(DEFAULT_DISK) $(SYSROOT) $(SYSROOT_SUMS)
 	echo $(OPEN_SIMH_COMMIT) > $(RELEASE)/open-simh.commit
 	cd $(RELEASE) && sha256sum -- * > SHA256SUMS.tmp && mv SHA256SUMS.tmp SHA256SUMS
 
-smoke: $(DEFAULT_DISK) | $(SIMULATOR_DEPENDENCIES)
+smoke: $(DEFAULT_DISK) $(call machine_disk,$(SMOKE_MACHINE)) \
+		$(call machine_home,$(SMOKE_MACHINE)) | $(SIMULATOR_DEPENDENCIES)
 	cp --sparse=always $(DEFAULT_DISK) $(SMOKE_DISK)
 	uv run python -m bsdbuild.smoke $(SIMULATOR) $(SMOKE_DISK) $(NAT_PORT)
 	rm -f $(SMOKE_DISK)
+	cp --sparse=always $(call machine_disk,$(SMOKE_MACHINE)) $(SMOKE_SITE_DISK)
+	cp --sparse=always $(call machine_home,$(SMOKE_MACHINE)) $(SMOKE_SITE_HOME)
+	uv run python -m bsdbuild.smoke $(SIMULATOR) $(SMOKE_SITE_DISK) \
+		$(NAT_PORT) --machine $(SMOKE_MACHINE) --home $(SMOKE_SITE_HOME)
+	rm -f $(SMOKE_SITE_DISK) $(SMOKE_SITE_HOME)
 
 prlabel: $(PRLABEL)
 

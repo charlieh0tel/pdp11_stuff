@@ -12,15 +12,15 @@ and a C compiler.  `make check` also requires `shellcheck`.  `prlabel` requires 
 
 | Target | Result |
 |---|---|
-| `make` | Fetches the tape if needed and builds every machine's image |
-| `make pdp1183` | Builds one machine's image |
+| `make` | Fetches the tape if needed and builds every machine's system and home disks |
+| `make pdp1183` | Builds one machine's system and home disks |
 | `make default` | Builds only the default image |
-| `make run-pdp1183` | Boots one machine's image in SIMH |
-| `make run-lan-pdp1183` | Boots one machine's image on a copy of the site LAN, with telnet on host port `NAT_PORT` |
+| `make run-pdp1183` | Boots one machine's disks in SIMH, with no network |
+| `make run-lan-pdp1183` | Boots one machine's disks on a copy of the site LAN, with telnet on host port `NAT_PORT` |
 | `make run-default` | Boots the default image in SIMH |
 | `make sysroot` | Exports the default image's sysroot, for cross-compiling |
 | `make release` | Packages the default image, `nat.ini`, `test.ini`, `build-simh.sh`, `open-simh.commit` (`OPEN_SIMH_COMMIT`), the licenses, the sysroot and `SHA256SUMS` in `build/release/`; the image and sysroot names carry `git describe` of the newest `bsd-pl500-r*` tag, such as `2.11BSD_patch500-r3-default.ra92.xz` at tag `bsd-pl500-r3` or `2.11BSD_patch500-r3-4-g2a7c7b6-sysroot.tar.xz` four commits later, or the abbreviated commit hash, such as `2.11BSD_patch500-2a7c7b6-default.ra92.xz`, with no such tag; each ends `-dirty` with uncommitted changes |
-| `make smoke` | Boots a copy of the default image; checks its label against `bsdbuild/config.py` and each file system with `fsck -f -n` in single-user mode, failing on any report line a sound file system does not give, then logs in over telnet and checks the mounts |
+| `make smoke` | Boots a copy of the default image; checks its label against `bsdbuild/config.py` and each file system with `fsck -f -n` in single-user mode, failing on any report line a sound file system does not give, then logs in over telnet and checks the mounts; then boots copies of `pdp1153`'s disks on the site LAN, checks both labels, each file system, the mounts, the name, the address and `ch`'s `.forward` |
 | `make simh` | Runs `build-simh.sh`, which fetches Open SIMH at `OPEN_SIMH_COMMIT` and builds its `pdp11`, the default `SIMULATOR` for every build and run; set `SIMULATOR` to use another SIMH `pdp11`, with NAT networking for `run-lan-*` and `smoke` |
 | `make check` | Runs ruff, mypy, pytest and shellcheck |
 | `make prlabel` | Builds `prlabel`, which prints a disk image's label |
@@ -30,9 +30,9 @@ and a C compiler.  `make check` also requires `shellcheck`.  `prlabel` requires 
 | Directory | Contents |
 |---|---|
 | `dl/` | The tape and the Open SIMH source |
-| `build/` | The default and machine images, the sysroot, `prlabel` and `release/` |
+| `build/` | The default image, each machine's system disk (`2.11BSD_patchN-NAME.ra92`) and home disk (`2.11BSD_patchN-NAME-home.ra92`), the sysroot, `prlabel` and `release/` |
 | `build/open-simh-COMMIT/` | Open SIMH's `pdp11` |
-| `build/stages/` | The stage images |
+| `build/stages/` | The stage images, and stage 7's blank home disk |
 
 ## Build steps
 
@@ -48,8 +48,8 @@ step when its image is older than its prerequisites.
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Builds the networked `DEFAULT` kernel and network setup | `steps.py` | `defaults/` |
-| 7 | Applies the site label, kernel and shared configuration | `customize.py` | `custom/` |
-| Machine | Sets `hostname=` and `address=` in `/etc/rc.conf`, and writes `ch`'s `.forward`, on a copy of stage 7 | `machine.py` | `custom/hosts` |
+| 7 | Relabels the system disk without `/home`, makes `/home` on a blank home disk, and applies the site kernel and shared configuration | `customize.py` | `custom/` |
+| Machine | Sets `hostname=` and `address=` in `/etc/rc.conf` on a copy of stage 7's system disk, and writes `ch`'s `.forward` on a copy of its home disk | `machine.py` | `custom/hosts` |
 
 The machines share an image except for those lines.  The address is the
 machine's in `custom/hosts`, so bringing up the network needs no name lookup.
@@ -100,6 +100,22 @@ The label ends one sector before the image does: the real machines' UC07
 (type code 4, full capacity mode) reports a unit one sector smaller than the
 image.  A different report would only reach into `f`.  Check with the
 `ra0: ... size=` line at boot.
+
+### Site machines
+
+Each machine has two disks, so that its system disk can be replaced without
+losing `/home`.  The system disk (`ra0`, SIMH `rq0`) has the layout above,
+but with `e` folded into `f`, which is about 2.5 GB.  The home disk (`ra1`,
+SIMH `rq1`) is 2 GB (4,194,304 sectors), labeled `MURGATROID-HOME`:
+
+| Partition | Mount | Size |
+|---|---|---|
+| `a` | `/home` | 4,194,303 sectors |
+| `c` | Whole disk | 4,194,303 sectors |
+
+Its label also ends one sector short, for the UC07; check with the
+`ra1: ... size=` line at boot.  A machine boots multiuser only with both
+disks.
 
 ## Default image
 
@@ -157,9 +173,10 @@ fails, removing its output, unless the tarball's SHA-256 is
 
 | File | Use |
 |---|---|
-| `build.ini` | Build steps and `run-*`; not named `simh.ini`, which Open SIMH runs at startup from the current directory |
+| `build.ini` | Build steps, which attach a home disk from `bsdbuild/` where needed, and `run-default`; not named `simh.ini`, which Open SIMH runs at startup from the current directory |
 | `nat.ini` | The default image with telnet forwarded to a host port; `smoke` |
-| `site.ini` | A machine's image on a copy of the site LAN; `run-lan-*` |
+| `site.ini` | A machine's two disks on a copy of the site LAN; `run-lan-*` and `smoke` |
+| `site-console.ini` | A machine's two disks with no network; `run-*` |
 | `test.ini` | An image with no network and a transfer disk; `sysroot` |
 
 Open SIMH runs `simh.ini` at startup from `$HOME`, or else from the current
@@ -169,7 +186,7 @@ directory, and has no switch to skip it.  Every build step, `sysroot` and
 
 ## Asynchronous I/O
 
-`build.ini` and `test.ini` set `noasynch`.  With Open SIMH's asynchronous
+`build.ini`, `site-console.ini` and `test.ini` set `noasynch`.  With Open SIMH's asynchronous
 disk I/O, the guest's schedule varies from run to run, and stages 5 and 6,
 on the distribution's GENERIC kernel (`MAXUSERS 4`), sometimes print
 `coremap: overflow` and hang.  `nat.ini` and `site.ini` keep it, because

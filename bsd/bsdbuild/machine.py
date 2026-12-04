@@ -1,6 +1,8 @@
-"""Names one machine's copy of the site image: machine SIMULATOR NAME TAPE DISK.
+"""Names one machine's copy of the site image: machine SIMULATOR NAME TAPE DISK
+HOME.
 
-It sets the machine's name and address, and where the user's mail goes.
+It sets the machine's name and address on its system disk, DISK, and where the
+user's mail goes on its home disk, HOME.
 """
 
 import argparse
@@ -37,11 +39,12 @@ def host_addresses(hosts_text: str) -> dict[str, str]:
 
 
 def _set_identity(
-    program: str, name: str, address: str, tape: Path, disk: Path
+    program: str, name: str, address: str, tape: Path, disk: Path, home_disk: Path
 ) -> None:
     settings = {"hostname": name, "address": address}
-    home = config.HOME
+    home = config.SITE_HOME
     with simulator(program, tape, disk) as console:
+        console.attach_disk(config.HOME_DISK_UNIT, config.HOME_DISK_SECTORS, home_disk)
         # Single-user, because this image's rc.conf has no name to start with.
         console.boot_to_single_user("rq0")
         expressions = " ".join(
@@ -73,6 +76,7 @@ def main() -> int:
     parser.add_argument("name")
     parser.add_argument("tape", type=Path)
     parser.add_argument("disk", type=Path)
+    parser.add_argument("home", type=Path)
     arguments = parser.parse_args()
 
     address = host_addresses(HOSTS_FILE.read_text()).get(arguments.name)
@@ -82,7 +86,12 @@ def main() -> int:
 
     try:
         _set_identity(
-            arguments.simulator, arguments.name, address, arguments.tape, arguments.disk
+            arguments.simulator,
+            arguments.name,
+            address,
+            arguments.tape,
+            arguments.disk,
+            arguments.home,
         )
     except ConsoleError as error:
         print(f"naming {arguments.name} failed: {error}", file=sys.stderr)

@@ -142,6 +142,16 @@ class Console:
         """Waits for prompt, then sends reply as a line."""
         self.respond(prompt, f"{reply}\r", timeout)
 
+    def attach_disk(self, unit: str, sectors: int, disk: Path) -> None:
+        """At the simulator's prompt, attaches disk as MSCP unit, such as rq1,
+        sectors long."""
+        for command in (
+            f"set {unit} enabled",
+            f"set -L {unit} rauser={sectors}",
+            f"attach {unit} {disk}",
+        ):
+            self.answer(SIM_PROMPT, command)
+
     def boot(self, device: str, program: str) -> None:
         self.answer(SIM_PROMPT, f"boot {device}")
         self.answer(BOOT_PROMPT, program)
@@ -257,6 +267,16 @@ class Console:
             self._child.expect(pexpect.EOF, timeout=DEFAULT_TIMEOUT_SECONDS)
         except pexpect.TIMEOUT as error:
             raise ConsoleError("simulator did not exit") from error
+
+
+def create_blank_disk(disk: Path, size: int) -> None:
+    """Creates disk as a sparse file of size bytes, all zeros.
+
+    SIMH would create a missing disk itself, but in full, and in its own
+    format rather than raw.
+    """
+    disk.touch()
+    os.truncate(disk, size)
 
 
 @contextlib.contextmanager

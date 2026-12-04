@@ -1,12 +1,14 @@
-"""Runs one build step: python -m bsdbuild SIMULATOR STEP TAPE DISK."""
+"""Runs one build step: python -m bsdbuild SIMULATOR STEP TAPE DISK [HOME].
+
+The site step, alone, takes HOME, the site machines' blank home disk.
+"""
 
 import argparse
-import os
 import sys
 from pathlib import Path
 
 from bsdbuild import config, steps
-from bsdbuild.console import ConsoleError, simulator
+from bsdbuild.console import ConsoleError, create_blank_disk, simulator
 from bsdbuild.customize import customize
 
 # Build steps in order; a step's number is its index.
@@ -21,6 +23,7 @@ STEPS = (
     customize,
 )
 FIRST_STEP = 0
+SITE_STEP = STEPS.index(customize)
 
 
 def main() -> int:
@@ -29,14 +32,22 @@ def main() -> int:
     parser.add_argument("step", type=int, choices=range(len(STEPS)))
     parser.add_argument("tape", type=Path)
     parser.add_argument("disk", type=Path)
+    parser.add_argument("home", type=Path, nargs="?")
     arguments = parser.parse_args()
+    if (arguments.home is not None) != (arguments.step == SITE_STEP):
+        parser.error(f"HOME is for step {SITE_STEP} alone, and required there")
 
     if arguments.step == FIRST_STEP:
-        arguments.disk.touch()
-        os.truncate(arguments.disk, config.DISK_BYTES)
+        create_blank_disk(arguments.disk, config.DISK_BYTES)
+    if arguments.home is not None:
+        create_blank_disk(arguments.home, config.HOME_DISK_BYTES)
 
     try:
         with simulator(arguments.simulator, arguments.tape, arguments.disk) as console:
+            if arguments.home is not None:
+                console.attach_disk(
+                    config.HOME_DISK_UNIT, config.HOME_DISK_SECTORS, arguments.home
+                )
             STEPS[arguments.step](console)
             console.quit()
     except ConsoleError as error:

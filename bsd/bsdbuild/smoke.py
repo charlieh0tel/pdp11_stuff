@@ -1,11 +1,15 @@
-"""Checks the default image's disk, then logs in: smoke SIMULATOR DISK PORT."""
+"""Checks the default image's disk, then logs in: smoke SIMULATOR DISK PORT.
+
+With --machine NAME --home HOME, checks that machine's system disk, DISK, and
+home disk, HOME, instead, on the site LAN.
+"""
 
 import argparse
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from bsdbuild import config
+from bsdbuild import config, customize, machine
 from bsdbuild.console import (
     LOGIN_PROMPT,
     LONG_TIMEOUT_SECONDS,
@@ -17,6 +21,9 @@ from bsdbuild.console import (
 )
 
 CONFIG = Path(__file__).parent.parent / "nat.ini"
+SITE_CONFIG = Path(__file__).parent.parent / "site.ini"
+# Both disks of a site machine, in label order.
+SITE_PARTITIONS = config.SITE_PARTITIONS + config.SITE_HOME_PARTITIONS
 TELNET_HOST = "127.0.0.1"
 # fsck's scratch file for a file system too big for its tables in memory.
 FSCK_SCRATCH = "/tmp/fsck"
@@ -107,15 +114,52 @@ def run(simulator: str, disk: Path, port: int) -> None:
         console.quit()
 
 
+def run_site(simulator: str, disk: Path, home: Path, port: int, name: str) -> None:
+    address = machine.host_addresses(machine.HOSTS_FILE.read_text())[name]
+    with simh(simulator, SITE_CONFIG, disk, str(port), address, home) as console:
+        console.boot_to_single_user("rq0")
+        _check_label(console, config.ROOT_DISK, customize.LABEL, config.SITE_PARTITIONS)
+        _check_label(
+            console,
+            config.HOME_DISK,
+            customize.HOME_LABEL,
+            config.SITE_HOME_PARTITIONS,
+        )
+        _check_file_systems(console, SITE_PARTITIONS)
+        console.continue_to_multiuser()
+        _check_mounts(console, SITE_PARTITIONS)
+        console.shell(f"test `hostname` = {name}")
+        console.shell(f"ifconfig qe0 | grep 'inet {address} '")
+        console.shell(
+            f'test "`cat {machine.FORWARD_FILE}`" = {machine.forward_address(name)}'
+        )
+        console.shell("sync")
+        console.halt()
+        console.quit()
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("simulator")
     parser.add_argument("disk", type=Path)
     parser.add_argument("port", type=int)
+    parser.add_argument("--machine")
+    parser.add_argument("--home", type=Path)
     arguments = parser.parse_args()
+    if (arguments.machine is None) != (arguments.home is None):
+        parser.error("--machine and --home go together")
 
     try:
-        run(arguments.simulator, arguments.disk, arguments.port)
+        if arguments.machine is None:
+            run(arguments.simulator, arguments.disk, arguments.port)
+        else:
+            run_site(
+                arguments.simulator,
+                arguments.disk,
+                arguments.home,
+                arguments.port,
+                arguments.machine,
+            )
     except ConsoleError as error:
         print(f"smoke test failed: {error}", file=sys.stderr)
         return 1
