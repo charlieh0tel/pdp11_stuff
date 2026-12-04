@@ -27,10 +27,11 @@ SYSROOT_TRANSFER := $(BUILD)/$(DIST)-sysroot-transfer.ra92
 SYSROOT_SHA256 := 2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd
 RELEASE := $(BUILD)/release
 # The release name from git describe: r3 at tag bsd-pl500-r3, r3-4-gHASH four
-# commits later, ending -dirty with uncommitted changes.  Set only when used.
+# commits later, the abbreviated commit HASH with no such tag, each ending
+# -dirty with uncommitted changes.  Set only when used.
 RELEASE_TAG_PREFIX := bsd-pl$(PATCHLEVEL)-
 RELEASE_VERSION = $(patsubst $(RELEASE_TAG_PREFIX)%,%,$(shell git describe \
-	--tags --match '$(RELEASE_TAG_PREFIX)r*' --dirty))
+	--tags --match '$(RELEASE_TAG_PREFIX)r*' --dirty --always))
 PRLABEL := $(BUILD)/prlabel
 
 # Open SIMH: fetched at this commit into $(DL) and built into a directory
