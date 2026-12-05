@@ -5,8 +5,10 @@ import tarfile
 import pytest
 
 from bsdbuild.sysroot import (
+    ARCHIVE_MAGIC,
     BINARIES,
     NEWEST_UPSTREAM_MTIME,
+    clamp_archive_dates,
     read_files,
     sha256_list,
     tarball,
@@ -17,6 +19,17 @@ MODE = 0o444
 MTIME = 600000000
 # Bytes after the tarball's end, as tar's last record leaves on the disk.
 TRANSFER_LEFTOVERS = b"leftover" * 512
+
+
+def _archive(members: list[tuple[str, int, bytes]]) -> bytes:
+    """Returns an ar(5) archive of (name, date, contents) members."""
+    output = bytearray(ARCHIVE_MAGIC)
+    for name, date, data in members:
+        output += (
+            f"{name:<16}{date:<12}{0:<6}{10:<6}{0o100755:<8o}{len(data):<10}`\n"
+        ).encode("ascii")
+        output += data + b"\n" * (len(data) % 2)
+    return bytes(output)
 
 
 def _guest_tarball(
@@ -46,7 +59,12 @@ def _guest_tarball(
 
 
 def _sysroot_inputs() -> dict[str, bytes]:
-    files = {name: name.encode() for name in BINARIES}
+    files = {
+        name: _archive([("x.o", MTIME, name.encode())])
+        if name.endswith(".a")
+        else name.encode()
+        for name in BINARIES
+    }
     files[HEADER] = b"typedef int x;"
     return files
 
@@ -116,3 +134,29 @@ def test_sha256_list_is_sha256sum_format() -> None:
     lines = sha256_list(files).splitlines()
     assert lines[0] == f"{hashlib.sha256(b'bin/ld').hexdigest()}  bin/ld"
     assert [line.split("  ")[1] for line in lines] == sorted(files)
+
+
+def test_clamp_archive_dates_clamps_only_later_dates() -> None:
+    late = NEWEST_UPSTREAM_MTIME + 3
+    archive = _archive([("__.SYMDEF", late, b"odd"), ("tmpnam.o", MTIME, b"even")])
+    assert clamp_archive_dates("libc.a", archive) == _archive(
+        [("__.SYMDEF", NEWEST_UPSTREAM_MTIME, b"odd"), ("tmpnam.o", MTIME, b"even")]
+    )
+
+
+def test_clamp_archive_dates_rejects_non_archive() -> None:
+    with pytest.raises(ValueError, match="not an archive"):
+        clamp_archive_dates("libc.a", b"lib/libc.a")
+
+
+def test_clamp_archive_dates_rejects_truncated_member() -> None:
+    archive = _archive([("x.o", MTIME, b"data")])
+    with pytest.raises(ValueError, match="bad member header"):
+        clamp_archive_dates("libc.a", archive + archive[len(ARCHIVE_MAGIC) :][:30])
+
+
+def test_read_files_clamps_library_dates() -> None:
+    late = _archive([("x.o", NEWEST_UPSTREAM_MTIME + 1, b"x")])
+    inputs = _sysroot_inputs() | {"lib/libc.a": late}
+    files = read_files(_guest_tarball(inputs))
+    assert files["lib/libc.a"][1] == _archive([("x.o", NEWEST_UPSTREAM_MTIME, b"x")])

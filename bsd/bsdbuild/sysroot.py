@@ -4,7 +4,9 @@ The sysroot holds the startup file, libraries and linker that programs for the
 image are built with, and every header under /usr/include, symlinks followed.
 The include symlinks lead into the kernel tree, so only headers are kept.
 The guest writes them as a tar archive to the transfer disk, an empty file
-when the guest starts, which the host then reads.
+when the guest starts, which the host then reads.  Times are clamped to the
+newest upstream file's, in the tarball and in the libraries' members, so every
+build from the same tape and carried fixes gives the same bytes.
 """
 
 import argparse
@@ -33,12 +35,51 @@ OWNER_ID = 0
 # sys/localopts.h, get this instead of their build time.
 NEWEST_UPSTREAM_MTIME = 1793415641
 XZ_PRESET: Final = 9
+ARCHIVE_SUFFIX = ".a"
+# ar(5): the magic string, then each member's 60-byte header, ending in the
+# header magic, and its contents, padded to an even length.  The header's
+# fields are fixed-width ASCII.
+ARCHIVE_MAGIC = b"!<arch>\n"
+ARCHIVE_HEADER_BYTES = 60
+ARCHIVE_HEADER_MAGIC = b"`\n"
+ARCHIVE_DATE = slice(16, 28)
+ARCHIVE_SIZE = slice(48, 58)
+ARCHIVE_HEADER_END = slice(58, 60)
 
 
 def _wanted(name: str) -> bool:
     return name in BINARIES or (
         name.startswith(f"{INCLUDE_DIR}/") and name.endswith(HEADER_SUFFIX)
     )
+
+
+def clamp_archive_dates(name: str, data: bytes) -> bytes:
+    """Returns the archive with no member dated after NEWEST_UPSTREAM_MTIME.
+
+    ar(1) and ranlib(1) record the build's time in a library that a carried fix
+    rebuilds.  ld(1) still finds the table of contents current, because the
+    tarball clamps the archive's own time too, and only a later archive time
+    makes it stale.
+    """
+    if not data.startswith(ARCHIVE_MAGIC):
+        raise ValueError(f"{name} is not an archive")
+    output = bytearray(data)
+    offset = len(ARCHIVE_MAGIC)
+    while offset < len(data):
+        header = data[offset : offset + ARCHIVE_HEADER_BYTES]
+        if (
+            len(header) != ARCHIVE_HEADER_BYTES
+            or header[ARCHIVE_HEADER_END] != ARCHIVE_HEADER_MAGIC
+        ):
+            raise ValueError(f"{name} has a bad member header at byte {offset}")
+        date = min(int(header[ARCHIVE_DATE]), NEWEST_UPSTREAM_MTIME)
+        field = ARCHIVE_DATE.stop - ARCHIVE_DATE.start
+        output[offset + ARCHIVE_DATE.start : offset + ARCHIVE_DATE.stop] = (
+            str(date).ljust(field).encode("ascii")
+        )
+        size = int(header[ARCHIVE_SIZE])
+        offset += ARCHIVE_HEADER_BYTES + size + size % 2
+    return bytes(output)
 
 
 # A sysroot file's tar header, for its mode and time, and its contents.
@@ -50,6 +91,7 @@ def read_files(guest_tarball: BinaryIO) -> dict[str, SysrootFile]:
 
     A hard-link member stands for the file it links to.  Reading stops at the
     tarball's end, so whatever follows it on the transfer disk doesn't matter.
+    Libraries' member dates are clamped.
     """
     files: dict[str, SysrootFile] = {}
     with tarfile.open(fileobj=guest_tarball, mode="r:") as archive:
@@ -59,7 +101,10 @@ def read_files(guest_tarball: BinaryIO) -> dict[str, SysrootFile]:
             contents = archive.extractfile(member)
             if contents is None:
                 raise ValueError(f"cannot read {member.name} from the guest's tarball")
-            files[member.name] = (member, contents.read())
+            data = contents.read()
+            if member.name.endswith(ARCHIVE_SUFFIX):
+                data = clamp_archive_dates(member.name, data)
+            files[member.name] = (member, data)
     missing = [name for name in BINARIES if name not in files]
     if missing:
         raise ValueError(f"the guest's tarball lacks {', '.join(missing)}")
