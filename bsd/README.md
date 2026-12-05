@@ -92,7 +92,7 @@ so that a new patch level shows which to remove.
 
 | Fix | Change | Upstream |
 |---|---|---|
-| `001-var-tmp.sh` | Links `/var/tmp`, PL500's `P_tmpdir`, to `/usr/tmp` | Reported 2026-12-04 |
+| `001-p-tmpdir.sh` | Sets `stdio.h`'s `P_tmpdir` from the missing `/var/tmp` to `/usr/tmp`, and rebuilds `tmpnam` and `tempnam` in `libc.a` and `libc_p.a` | Fixed in the 501 master |
 | `002-rc-timed.sh` | Fixes the malformed test in `/etc/rc` that keeps `timed` from starting | Reported 2026-12-04 |
 | `003-rc-ramdisk-mkfs.sh` | Fixes `/etc/rc`'s `mkfs` arguments for a ram disk, unused while `RAMSIZE` is 0 | Not yet reported |
 

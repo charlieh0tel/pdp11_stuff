@@ -30,7 +30,7 @@ SYSROOT_DISK := $(BUILD)/$(DIST)-sysroot.ra92
 SYSROOT_TRANSFER := $(BUILD)/$(DIST)-sysroot-transfer.ra92
 # The sysroot tarball's SHA-256.  Programs are built against this tarball, so
 # a change to it must be deliberate: update this with the change.
-SYSROOT_SHA256 := 2cbe11de94f13608ce0fda14c9225244c6ea93ba86bb9a0774ff723e9e94e2dd
+SYSROOT_SHA256 := 301cd0c3ef894c5f79a13aa0652f0f73168ba7e1827379dd3c891c7743828f06
 RELEASE := $(BUILD)/release
 # The release name from git describe: r3 at tag bsd-pl500-r3, r3-4-gHASH four
 # commits later, the abbreviated commit HASH with no such tag, each ending
