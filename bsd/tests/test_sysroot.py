@@ -9,6 +9,7 @@ from bsdbuild.sysroot import (
     BINARIES,
     NEWEST_UPSTREAM_MTIME,
     clamp_archive_dates,
+    hard_links,
     read_files,
     sha256_list,
     tarball,
@@ -160,3 +161,37 @@ def test_read_files_clamps_library_dates() -> None:
     inputs = _sysroot_inputs() | {"lib/libc.a": late}
     files = read_files(_guest_tarball(inputs))
     assert files["lib/libc.a"][1] == _archive([("x.o", NEWEST_UPSTREAM_MTIME, b"x")])
+
+
+def _linked_libraries() -> dict[str, tarfile.TarInfo]:
+    """Returns the tarball's members when the guest's tarball has
+    lib/libc.a as a hard link to usr/lib/libm.a, later in path order."""
+    inputs = _sysroot_inputs()
+    del inputs["lib/libc.a"]
+    files = read_files(_guest_tarball(inputs, {"lib/libc.a": "usr/lib/libm.a"}))
+    with tarfile.open(fileobj=io.BytesIO(tarball(files))) as archive:
+        return {member.name: member for member in archive.getmembers()}
+
+
+def test_tarball_links_binaries_to_the_first_in_path_order() -> None:
+    members = _linked_libraries()
+    assert members["lib/libc.a"].isfile()
+    assert members["usr/lib/libm.a"].islnk()
+    assert members["usr/lib/libm.a"].linkname == "lib/libc.a"
+
+
+def test_hard_links_leave_out_headers() -> None:
+    link = "usr/include/machine/types.h"
+    files = read_files(_guest_tarball(_sysroot_inputs(), {link: HEADER}))
+    assert hard_links(files) == {}
+    with tarfile.open(fileobj=io.BytesIO(tarball(files))) as archive:
+        assert archive.getmember(link).isfile()
+
+
+def test_link_to_an_unwanted_file_is_plain() -> None:
+    inputs = _sysroot_inputs()
+    inputs["usr/lib/libom.a"] = inputs.pop("lib/libc.a")
+    files = read_files(_guest_tarball(inputs, {"lib/libc.a": "usr/lib/libom.a"}))
+    assert hard_links(files) == {}
+    with tarfile.open(fileobj=io.BytesIO(tarball(files))) as archive:
+        assert archive.getmember("lib/libc.a").isfile()

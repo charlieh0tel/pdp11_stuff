@@ -47,10 +47,12 @@ ARCHIVE_SIZE = slice(48, 58)
 ARCHIVE_HEADER_END = slice(58, 60)
 
 
+def _header(name: str) -> bool:
+    return name.startswith(f"{INCLUDE_DIR}/") and name.endswith(HEADER_SUFFIX)
+
+
 def _wanted(name: str) -> bool:
-    return name in BINARIES or (
-        name.startswith(f"{INCLUDE_DIR}/") and name.endswith(HEADER_SUFFIX)
-    )
+    return name in BINARIES or _header(name)
 
 
 def clamp_archive_dates(name: str, data: bytes) -> bytes:
@@ -113,13 +115,37 @@ def read_files(guest_tarball: BinaryIO) -> dict[str, SysrootFile]:
     return files
 
 
-def tarball(files: Mapping[str, SysrootFile]) -> bytes:
-    """Returns the sysroot as an xz tarball of plain files, in path order.
+def hard_links(files: Mapping[str, SysrootFile]) -> dict[str, str]:
+    """Maps each binary that is a hard link to another to the first of its
+    links in path order.
 
+    Headers are left out: tar ch reaches some through more than one of the
+    include symlinks, and records the later ones as hard links.
+    """
+    # The links of each binary, keyed by the guest tarball's first path.
+    groups: dict[str, list[str]] = {}
+    for name in sorted(files):
+        member = files[name][0]
+        if _header(name):
+            continue
+        first = member.linkname if member.islnk() else name
+        groups.setdefault(first, []).append(name)
+    links: dict[str, str] = {}
+    for group in groups.values():
+        target, *others = sorted(group)
+        links.update(dict.fromkeys(others, target))
+    return links
+
+
+def tarball(files: Mapping[str, SysrootFile]) -> bytes:
+    """Returns the sysroot as an xz tarball, in path order.
+
+    Binaries that are hard links stay hard links; every other file is plain.
     It keeps each file's mode and modification time, no later than
     NEWEST_UPSTREAM_MTIME, owned by root, so every build from the same tape
     gives the same bytes.
     """
+    links = hard_links(files)
     output = io.BytesIO()
     with tarfile.open(
         fileobj=output, mode="w:xz", format=tarfile.USTAR_FORMAT, preset=XZ_PRESET
@@ -127,11 +153,16 @@ def tarball(files: Mapping[str, SysrootFile]) -> bytes:
         for name in sorted(files):
             member, data = files[name]
             info = tarfile.TarInfo(name)
-            info.size = len(data)
             info.mode = member.mode
             info.mtime = min(member.mtime, NEWEST_UPSTREAM_MTIME)
             info.uid = info.gid = OWNER_ID
-            archive.addfile(info, io.BytesIO(data))
+            if name in links:
+                info.type = tarfile.LNKTYPE
+                info.linkname = links[name]
+                archive.addfile(info)
+            else:
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
     return output.getvalue()
 
 

@@ -177,7 +177,7 @@ that starts as an empty file, and reads the archive from that file:
 
 | File in `build/` | Contents |
 |---|---|
-| `2.11BSD_patch500-sysroot.tar.xz` | The files, plain, sorted, owned by root, with their modes and times; no time, nor any library member's, is later than the newest upstream file's |
+| `2.11BSD_patch500-sysroot.tar.xz` | The files, sorted, owned by root, with their modes and times; no time, nor any library member's, is later than the newest upstream file's; binaries that are hard links stay hard links, to the first in path order, and the rest are plain |
 | `2.11BSD_patch500-sysroot.sha256` | Each file's SHA-256, in `sha256sum` format |
 
 Every build from the same tape gives the same tarball, and `make sysroot`
