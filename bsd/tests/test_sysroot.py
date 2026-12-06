@@ -1,3 +1,4 @@
+import fnmatch
 import hashlib
 import io
 import tarfile
@@ -7,6 +8,8 @@ import pytest
 from bsdbuild.sysroot import (
     ARCHIVE_MAGIC,
     BINARIES,
+    GUEST_PATHS,
+    INCLUDE_DIR,
     NEWEST_UPSTREAM_MTIME,
     clamp_archive_dates,
     hard_links,
@@ -190,8 +193,33 @@ def test_hard_links_leave_out_headers() -> None:
 
 def test_link_to_an_unwanted_file_is_plain() -> None:
     inputs = _sysroot_inputs()
-    inputs["usr/lib/libom.a"] = inputs.pop("lib/libc.a")
-    files = read_files(_guest_tarball(inputs, {"lib/libc.a": "usr/lib/libom.a"}))
+    inputs["usr/lib/libom_p.a"] = inputs.pop("lib/libc.a")
+    files = read_files(_guest_tarball(inputs, {"lib/libc.a": "usr/lib/libom_p.a"}))
     assert hard_links(files) == {}
     with tarfile.open(fileobj=io.BytesIO(tarball(files))) as archive:
         assert archive.getmember("lib/libc.a").isfile()
+
+
+@pytest.mark.parametrize("name", BINARIES)
+def test_guest_archives_every_binary(name: str) -> None:
+    assert any(fnmatch.fnmatchcase(name, path) for path in GUEST_PATHS)
+
+
+def test_guest_command_fits_the_guest_line() -> None:
+    # The guest's canonical input line holds 255 characters and a newline.
+    command = f"cd /; tar chf /dev/rra1a {' '.join(GUEST_PATHS)}; echo STATUS=$?=END"
+    assert len(command) < 256
+    assert INCLUDE_DIR in GUEST_PATHS
+
+
+@pytest.mark.parametrize("name", BINARIES)
+def test_binaries_leave_out_profiled_and_fortran_libraries(name: str) -> None:
+    assert not name.endswith("_p.a")
+    assert not any(f"lib{lib}" in name for lib in ("F77", "I77", "I66", "U77"))
+
+
+def test_read_files_keeps_an_object_library() -> None:
+    # libdbm.a and others on the tape are a single a.out object file.
+    inputs = _sysroot_inputs() | {"usr/lib/libdbm.a": b"\x07\x01object"}
+    files = read_files(_guest_tarball(inputs))
+    assert files["usr/lib/libdbm.a"][1] == b"\x07\x01object"

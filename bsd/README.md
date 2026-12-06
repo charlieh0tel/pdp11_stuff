@@ -172,7 +172,8 @@ that starts as an empty file, and reads the archive from that file:
 
 | Path | Kept |
 |---|---|
-| `bin/ld`, `lib/crt0.o`, `lib/libc.a`, `usr/lib/libm.a` | All |
+| `bin/ld`, `lib/crt0.o`, `lib/libc.a` | All |
+| `usr/lib/*.a` | All but the profiled (`_p`), Fortran (`libF77`, `libI77`, `libI66`, `libU77`), kernel (`libkern`) and Ingres libraries; `USR_LIBRARY_NAMES` lists them |
 | `usr/include` | `*.h` only; its symlinks lead into the kernel tree, whose sources are left out |
 
 | File in `build/` | Contents |

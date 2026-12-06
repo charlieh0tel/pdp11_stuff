@@ -21,8 +21,21 @@ from typing import BinaryIO, Final
 from bsdbuild import config
 from bsdbuild.console import LONG_TIMEOUT_SECONDS, ConsoleError, simh
 
-BINARIES = ("bin/ld", "lib/crt0.o", "lib/libc.a", "usr/lib/libm.a")
+# The libraries in /usr/lib that the sysroot keeps: all but the profiled
+# (_p), Fortran, kernel and Ingres ones.
+USR_LIBRARY_NAMES = (
+    "m", "curses", "termcap", "termlib", "util", "dbm", "mp", "l", "ln", "y",
+    "vmf", "stubs", "ident", "errlst", "om",
+    "plot", "plotaed", "plotbg", "plotdumb", "plotgigi", "plot2648", "plot7221",
+    "plotimagen", "f77plot",
+    "300", "300s", "4013", "4014", "450", "2648", "vt0",
+)  # fmt: skip
+USR_LIBRARIES = tuple(f"usr/lib/lib{name}.a" for name in USR_LIBRARY_NAMES)
+BINARIES = ("bin/ld", "lib/crt0.o", "lib/libc.a", *USR_LIBRARIES)
 INCLUDE_DIR = "usr/include"
+# What the guest archives, which the host then narrows to the sysroot: a glob
+# for the libraries keeps the command within the guest's 256-byte line.
+GUEST_PATHS = (INCLUDE_DIR, "bin/ld", "lib/crt0.o", "lib/libc.a", "usr/lib/*.a")
 HEADER_SUFFIX = ".h"
 # Boots the image with the transfer disk as ra1.
 CONFIG = Path(__file__).parent.parent / "test.ini"
@@ -35,7 +48,6 @@ OWNER_ID = 0
 # sys/localopts.h, get this instead of their build time.
 NEWEST_UPSTREAM_MTIME = 1793415641
 XZ_PRESET: Final = 9
-ARCHIVE_SUFFIX = ".a"
 # ar(5): the magic string, then each member's 60-byte header, ending in the
 # header magic, and its contents, padded to an even length.  The header's
 # fields are fixed-width ASCII.
@@ -93,7 +105,7 @@ def read_files(guest_tarball: BinaryIO) -> dict[str, SysrootFile]:
 
     A hard-link member stands for the file it links to.  Reading stops at the
     tarball's end, so whatever follows it on the transfer disk doesn't matter.
-    Libraries' member dates are clamped.
+    Archives' member dates are clamped.
     """
     files: dict[str, SysrootFile] = {}
     with tarfile.open(fileobj=guest_tarball, mode="r:") as archive:
@@ -104,7 +116,8 @@ def read_files(guest_tarball: BinaryIO) -> dict[str, SysrootFile]:
             if contents is None:
                 raise ValueError(f"cannot read {member.name} from the guest's tarball")
             data = contents.read()
-            if member.name.endswith(ARCHIVE_SUFFIX):
+            # Some libraries, such as libdbm.a, are a single object file.
+            if data.startswith(ARCHIVE_MAGIC):
                 data = clamp_archive_dates(member.name, data)
             files[member.name] = (member, data)
     missing = [name for name in BINARIES if name not in files]
@@ -176,7 +189,7 @@ def sha256_list(files: Mapping[str, SysrootFile]) -> str:
 
 def _export(program: str, disk: Path, transfer: Path) -> None:
     usr = config.USR.device
-    paths = " ".join((INCLUDE_DIR, *BINARIES))
+    paths = " ".join(GUEST_PATHS)
     # Empty, so that no earlier archive survives; SIMH reads it as zeros.
     transfer.write_bytes(b"")
     with simh(program, CONFIG, disk, transfer) as console:
