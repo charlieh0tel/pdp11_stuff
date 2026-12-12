@@ -111,10 +111,13 @@ size.
 | `e` | `/home` | 1 GB |
 | `f` | None; spare | The rest, about 1.5 GB |
 
-The label ends one sector before the image does: the real machines' UC07
-(type code 4, full capacity mode) reports a unit one sector smaller than the
-image.  A different report would only reach into `f`.  Check with the
-`ra0: ... size=` line at boot.
+The label ends one sector before the image does, inside the unit that the
+real machines' UC07 (firmware revision R, type code 4, full capacity mode)
+reports for an image of any size N: `(N & ~0xFF) | ((N - 1) & 0xFF)`
+sectors.  That is N - 1, or N + 255 when N is a multiple of 256, as here,
+the last 255 of which do not exist.  Seen: 2,940,951 sectors reported as
+2,940,950, 8,388,608 as 8,388,863 and 4,194,304 as 4,194,559.  Check with
+the `ra0: ... size=` line at boot or FRD option 7, List Known Units.
 
 ### Site machines
 
