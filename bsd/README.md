@@ -48,7 +48,7 @@ step when its image is older than its prerequisites.
 | 4 | Checks the root filesystem | `steps.py` | |
 | 5 | Extracts `/usr/src` | `steps.py` | |
 | 6 | Runs the carried fixes; see Carried fixes | `steps.py` | `carried/` |
-| 7 | Builds the networked `DEFAULT` kernel and network setup; the default image | `steps.py` | `defaults/` |
+| 7 | Builds the networked `DEFAULT` kernel, `/boot` with `AUTOMULTIUSER` set, and network setup; the default image | `steps.py` | `defaults/` |
 | 8 | Relabels the system disk without `/home`, makes `/home` on a blank home disk, and applies the site kernel and shared configuration | `customize.py` | `custom/` |
 | Machine | Sets `hostname=` and `address=` in `/etc/rc.conf` on a copy of stage 8's system disk, and writes `ch`'s `.forward` on a copy of its home disk | `machine.py` | `custom/hosts` |
 
@@ -141,6 +141,7 @@ disks.
 |---|---|
 | Disk label | `2BSD11`; see Disk layout |
 | Kernel | `DEFAULT`; the distribution's kernel is `/genunix` |
+| Boot | `/boot` built with `AUTOMULTIUSER 1` in `/sys/pdpstand/boot.c`: a cold start counts down 5 seconds, then boots `unix` multiuser; any key but Return stops it and asks for a kernel, booting single-user |
 | Login | `root`, no password |
 | Time zone | GMT |
 | Network | `qe0` at 10.0.2.15/24, gateway 10.0.2.2 (SIMH's NAT network), set in `/etc/rc.conf` |

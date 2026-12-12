@@ -8,6 +8,7 @@ import pexpect
 import pytest
 
 from bsdbuild.console import (
+    AUTOBOOT_ABORT,
     STATUS_COMMAND,
     STATUS_PATTERN,
     UU_LINE_BYTES,
@@ -146,3 +147,42 @@ def test_simh_gives_an_empty_startup_file_and_the_arguments(tmp_path: Path) -> N
         home = Path(before.rsplit("HOME=", 1)[1].strip())
     assert home != Path.home()
     assert not home.exists()
+
+
+# Stands in for SIMH and /boot: takes the boot command, optionally counts down
+# and reads one key, then asks for a program and reports what it was given.
+_FAKE_BOOT = r"""
+printf 'sim> '; read command
+printf '\r\n83Boot from ra(0,0,0) at 0172150\r\n'
+key=none
+if test "$1" = countdown; then
+    printf 'Press <CR> to boot, or any other key to abort:  \b5'
+    stty -icanon min 1
+    key=$(dd bs=1 count=1 2>/dev/null)
+    stty icanon
+    printf '\r\n'
+fi
+printf ': '; read program
+echo "GOT command=[$command] key=[$key] program=[$program]."
+"""
+
+
+@pytest.mark.parametrize(
+    ("mode", "key"), [("countdown", AUTOBOOT_ABORT), ("prompt", "none")]
+)
+def test_boot_stops_any_countdown_and_names_the_program(mode: str, key: str) -> None:
+    child = pexpect.spawn(
+        "/bin/sh",
+        ["-c", _FAKE_BOOT, "fake-boot", mode],
+        encoding="ascii",
+        env={"PATH": "/usr/bin:/bin"},
+    )
+    try:
+        console = Console(child)
+        console.boot("rq0", "unix")
+        console.expect(
+            f"GOT command=[boot rq0] key=[{key}] program=[unix].",
+            TEST_TIMEOUT_SECONDS,
+        )
+    finally:
+        child.close(force=True)

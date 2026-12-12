@@ -23,6 +23,10 @@ SIMH_STARTUP_FILE = "simh.ini"
 SHELL_PROMPT = "# "
 SIM_PROMPT = "sim> "
 BOOT_PROMPT = ": "
+# A /boot built with AUTOMULTIUSER counts down to the default kernel first;
+# any key but Return stops it and gives BOOT_PROMPT.
+AUTOBOOT_PROMPT = "Press <CR> to boot, or any other key to abort:"
+AUTOBOOT_ABORT = " "
 LOGIN_PROMPT = "login: "
 CONTROL_D = "\x04"
 CONTROL_E = "\x05"
@@ -106,16 +110,17 @@ class Console:
 
     def _expect(
         self,
-        pattern: str | re.Pattern[str],
+        pattern: str | list[str] | re.Pattern[str],
         description: str,
         timeout: float,
-    ) -> None:
-        """Waits for pattern: text if a string, else a regular expression."""
+    ) -> int:
+        """Waits for pattern: text if a string, the earliest of several texts
+        if a list, else a regular expression.  Returns the index of the text
+        that matched, 0 for a single pattern."""
         try:
-            if isinstance(pattern, str):
-                self._child.expect_exact(pattern, timeout=timeout)
-            else:
-                self._child.expect(pattern, timeout=timeout)
+            if isinstance(pattern, re.Pattern):
+                return self._child.expect(pattern, timeout=timeout)
+            return self._child.expect_exact(pattern, timeout=timeout)
         except (pexpect.TIMEOUT, pexpect.EOF) as error:
             raise ConsoleError(
                 f"gave up waiting for {description!r} after {timeout} seconds "
@@ -154,7 +159,14 @@ class Console:
 
     def boot(self, device: str, program: str) -> None:
         self.answer(SIM_PROMPT, f"boot {device}")
-        self.answer(BOOT_PROMPT, program)
+        # The countdown's own text holds BOOT_PROMPT, but starts first, so it
+        # is the match when it comes.
+        prompts = [AUTOBOOT_PROMPT, BOOT_PROMPT]
+        description = " or ".join(prompts)
+        if self._expect(prompts, description, DEFAULT_TIMEOUT_SECONDS) == 0:
+            self.send(AUTOBOOT_ABORT)
+            self.expect(BOOT_PROMPT)
+        self.send(f"{program}\r")
 
     def boot_to_single_user(self, device: str, program: str = "") -> None:
         self.boot(device, program)
