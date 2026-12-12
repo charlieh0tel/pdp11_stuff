@@ -283,3 +283,25 @@ def test_main_reports_an_error(
     path = os.ttyname(slave)
     assert frd_start.main([path]) == 1
     assert capfd.readouterr().err.startswith(f"{path}: no ODT prompt")
+
+
+def test_stdio_starts_the_frd_without_watching(
+    pty: tuple[int, int],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    master, slave = pty
+    monkeypatch.setattr(frd_start, "STDIN_FD", slave)
+    monkeypatch.setattr(frd_start, "STDOUT_FD", slave)
+    with FakeOdt(master) as fake:
+        status = frd_start.main(["--stdio"])
+    assert status == 0
+    assert fake.started_at == FRD_START_ADDRESS
+    assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("argv", [[], ["/dev/null", "--stdio"]])
+def test_device_or_stdio_but_not_both(argv: list[str]) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        frd_start.main(argv)
+    assert exit_info.value.code == 2
