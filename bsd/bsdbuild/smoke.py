@@ -5,6 +5,7 @@ home disk, HOME, instead, on the site LAN.
 """
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -25,6 +26,13 @@ SITE_CONFIG = Path(__file__).parent.parent / "site.ini"
 # Both disks of a site machine, in label order.
 SITE_PARTITIONS = config.SITE_PARTITIONS + config.SITE_HOME_PARTITIONS
 TELNET_HOST = "127.0.0.1"
+PASSWORD_PROMPT = "Password:"
+# What telnet passes as TERM: one the user's .login runs tset on without
+# asking for a terminal type.
+TELNET_TERM = "vt100"
+# Marks the user's login check, so that the typed command, whose backquotes
+# keep it from matching, is not taken for the answer.
+USER_CHECK = "LOGGEDIN"
 # fsck's scratch file for a file system too big for its tables in memory.
 FSCK_SCRATCH = "/tmp/fsck"
 # fsck's report, and the lines of it that fsck -n prints for a sound file
@@ -98,6 +106,17 @@ def _check_mounts(console: Console, partitions: Sequence[config.Partition]) -> N
         console.shell(f"mount | grep '{mount_pattern(partition)}'")
 
 
+def _check_user_login(port: int) -> None:
+    """Logs in over telnet as the site user, with the password, and checks
+    who and where the shell is."""
+    env = dict(os.environ, TERM=TELNET_TERM)
+    with spawned("telnet", [TELNET_HOST, str(port)], env) as remote:
+        remote.answer(LOGIN_PROMPT, customize.USER_NAME)
+        remote.answer(PASSWORD_PROMPT, customize.USER_PASSWORD)
+        remote.send(f"echo {USER_CHECK}=`whoami`:`pwd`\r")
+        remote.expect(f"{USER_CHECK}={customize.USER_NAME}:{customize.USER_HOME}")
+
+
 def run(simulator: str, disk: Path, port: int) -> None:
     with simh(simulator, CONFIG, disk, str(port)) as console:
         console.boot_to_single_user("rq0")
@@ -133,6 +152,7 @@ def run_site(simulator: str, disk: Path, home: Path, port: int, name: str) -> No
         console.shell(
             f'test "`cat {machine.FORWARD_FILE}`" = {machine.forward_address(name)}'
         )
+        _check_user_login(port)
         console.shell("sync")
         console.halt()
         console.quit()

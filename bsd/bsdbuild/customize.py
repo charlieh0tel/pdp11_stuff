@@ -15,6 +15,8 @@ HOME_LABEL = "MURGATROID-HOME"
 LABEL_FILE = "/tmp/label"
 HOME_LABEL_FILE = "/tmp/homelabel"
 USER_NAME = "ch"
+# The login name is also the password, and the 2-character salt of its hash.
+USER_PASSWORD = USER_NAME
 USER_HOME = f"{config.SITE_HOME.mount}/{USER_NAME}"
 USER_GROUP = "staff"
 # tcsh is the image's only shell with line editing.
@@ -41,9 +43,9 @@ def user_entry(password_hash: str) -> str:
 
 def _add_user(console: Console) -> None:
     # FTP needs a password, and passwd(1) rejects one this short, so the guest
-    # hashes it.  The login name is both the password and the 2-character salt.
+    # hashes it.
     console.shell(
-        f"""echo 'main(){{puts(crypt("{USER_NAME}","{USER_NAME}"));}}' """
+        f"""echo 'main(){{puts(crypt("{USER_PASSWORD}","{USER_NAME}"));}}' """
         f"> {HASH_SOURCE}"
     )
     console.shell(f"cc -o {HASH_PROGRAM} {HASH_SOURCE}")
