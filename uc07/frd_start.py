@@ -53,6 +53,9 @@ CR = b"\r"
 LINE_ENDS = b"\r\n"
 OPEN = "/"
 GO = "G"
+# The port under --stdio: minicom's IO-Red attaches it to these.
+STDIN_FD = 0
+STDOUT_FD = 1
 # ODT sends 7-bit ASCII; the eighth bit may be parity or mark.
 ASCII_MASK = 0x7F
 
@@ -257,7 +260,13 @@ def _octal(text: str) -> int:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("device", help="serial port, such as /dev/ttyUSB0")
+    parser.add_argument("device", nargs="?", help="serial port, such as /dev/ttyUSB0")
+    parser.add_argument(
+        "--stdio",
+        action="store_true",
+        help="use stdin and stdout as the port, as a minicom protocol"
+        " with IO-Red; leaves the port's settings alone and does not watch",
+    )
     parser.add_argument("--baud", type=int, default=DEFAULT_BAUD)
     parser.add_argument(
         "--csr",
@@ -275,12 +284,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--dry-run", action="store_true", help="print the ODT lines and exit"
     )
     arguments = parser.parse_args(argv)
+    if arguments.stdio == (arguments.device is not None):
+        parser.error("give a device or --stdio, not both or neither")
     try:
         registers = Registers.from_csr(arguments.csr)
     except ValueError as error:
         parser.error(str(error))
     if arguments.dry_run:
         print("\n".join(plan(registers)))
+        return 0
+    if arguments.stdio:
+        try:
+            start_frd(Odt(STDIN_FD, STDOUT_FD, sys.stderr), registers)
+        except (OdtError, OSError) as error:
+            print(f"stdio: {error}", file=sys.stderr)
+            return 1
         return 0
     try:
         fd = os.open(arguments.device, os.O_RDWR | os.O_NOCTTY)

@@ -4,12 +4,14 @@
 a PDP-11 halted at the console ODT prompt (`@`), over a serial port.
 It uses only the Python standard library.
 
-Nothing else may have the serial port open while it runs: a terminal
-program or console logger would take the echoes.  Close or stop them
-first, and reattach afterward.
+Given a device, nothing else may have the serial port open while it
+runs: a terminal program or console logger would take the echoes.
+Close or stop them first, and reattach afterward.  With `--stdio`, it
+runs inside minicom instead.
 
 ```
 uv run frd_start.py /dev/ttyUSB0 [--baud 9600] [--csr 172150] [--watch 5] [--dry-run]
+uv run frd_start.py --stdio [--csr 172150]
 ```
 
 | Option | Meaning |
@@ -18,6 +20,7 @@ uv run frd_start.py /dev/ttyUSB0 [--baud 9600] [--csr 172150] [--watch 5] [--dry
 | `--csr` | The UC07's 16-bit CSR, in octal; IP is at the CSR, SA at CSR+2 |
 | `--watch` | Seconds to copy the FRD's output to stdout before exiting |
 | `--dry-run` | Prints the ODT lines and exits, opening nothing |
+| `--stdio` | Uses stdin and stdout as the port, in place of a device; leaves the port's settings alone and ignores `--baud` and `--watch` |
 
 It types one character at a time and waits for each echo, then:
 
@@ -40,6 +43,20 @@ manual's LF and `/`.  It stops with an error, before `200G`, on a
 missing or wrong echo, a `?` from ODT, a missing prompt or an
 SA poll's timeout.  It logs each location's contents to stderr.
 The eighth bit of what ODT sends is ignored.
+
+## Minicom
+
+A file transfer protocol entry runs it from minicom, which keeps the
+port, its settings and any capture.  In Ctrl-A O, File transfer
+protocols, add:
+
+| Name | Program | Name | U/D | FullScr | IO-Red. | Multi |
+|---|---|---|---|---|---|---|
+| `uc07 frd` | `python3 /path/to/uc07/frd_start.py --stdio` | N | U | N | Y | N |
+
+With the PDP-11 at `@`, Ctrl-A S and `uc07 frd` start it.  Minicom
+shows its log, on stderr, in a window, and the FRD's output in the
+terminal once it exits.
 
 `make check` runs ruff, mypy and pytest.  The tests drive a fake ODT on
 a pty.
