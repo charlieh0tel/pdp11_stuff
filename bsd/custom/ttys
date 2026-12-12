@@ -10,7 +10,7 @@ ttyS4	"/usr/libexec/getty std.9600"	vt100		off secure
 ttyS5	"/usr/libexec/getty std.9600"	vt100		off secure
 ttyS6	"/usr/libexec/getty std.9600"	vt100		off secure
 ttyS7	"/usr/libexec/getty std.9600"	vt100		off secure
-ttyl1	"/usr/libexec/getty std.38400"	vt100		on secure
+ttyl1	"/usr/libexec/getty std.38400"	vt100		off secure
 ttyp0   none                    network         secure
 ttyp1   none                    network		secure
 ttyp2   none                    network		secure
