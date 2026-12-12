@@ -40,15 +40,18 @@ class FakeOdt:
         drop_echo_at: int | None = None,
         sa_busy_reads: int = 0,
         sa_after_ip: int = SA_STEPS[0][0],
+        sa_at_end: int = SA_FRD_READY,
         no_device: bool = False,
         parity: bool = False,
     ) -> None:
         self.fd = fd
         # Index, among the typed characters, of the one not echoed.
         self.drop_echo_at = drop_echo_at
-        # SA reads after the last deposit that still read SA_STEPS[-1][0].
+        # SA reads after each deposit that still give the old reading.
         self.sa_busy_reads = sa_busy_reads
+        # What SA comes to after the IP write and after the last deposit.
         self.sa_after_ip = sa_after_ip
+        self.sa_at_end = sa_at_end
         self.no_device = no_device
         self.parity = parity
         # Every byte typed, in order.
@@ -57,9 +60,11 @@ class FakeOdt:
         self.deposits: list[tuple[int, int]] = []
         self.started_at: int | None = None
         self.sa = SA_AT_RESET
+        # What SA comes to once the busy reads are over, if it is changing.
+        self._sa_next: int | None = None
+        self._busy_reads_left = 0
         self._digits = ""
         self._open: int | None = None
-        self._ready = False
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run)
 
@@ -84,21 +89,24 @@ class FakeOdt:
                     self._receive(chr(byte))
 
     def _read_sa(self) -> int:
-        if self._ready and self.sa != SA_FRD_READY:
-            if self.sa_busy_reads:
-                self.sa_busy_reads -= 1
+        if self._sa_next is not None:
+            if self._busy_reads_left:
+                self._busy_reads_left -= 1
             else:
-                self.sa = SA_FRD_READY
+                self.sa, self._sa_next = self._sa_next, None
         return self.sa
+
+    def _change_sa(self, value: int) -> None:
+        self._sa_next, self._busy_reads_left = value, self.sa_busy_reads
 
     def _write(self, address: int, value: int) -> None:
         self.deposits.append((address, value))
         if address == REGISTERS.ip:
-            self.sa = self.sa_after_ip
+            self._change_sa(self.sa_after_ip)
         elif (self.sa, value) == SA_STEPS[0]:
-            self.sa = SA_STEPS[1][0]
-        elif value == SA_STEPS[1][1]:
-            self._ready = True
+            self._change_sa(SA_STEPS[1][0])
+        elif (self.sa, value) == SA_STEPS[1]:
+            self._change_sa(self.sa_at_end)
 
     def _receive(self, char: str) -> None:
         index = len(self.typed)
@@ -187,13 +195,21 @@ def test_start_frd_types_the_bootstrap(pty: tuple[int, int]) -> None:
     assert fake.started_at == FRD_START_ADDRESS
     assert out.getvalue() == GO.encode() + FRD_BANNER
     lines = log.getvalue().splitlines()
-    assert lines[:3] == [
+    assert lines == [
         "17772150/000000 1",
+        "17772152/000000",
+        "17772152/000000",
+        "17772152/005400",
         "17772152/005400 30003",
+        "17772152/005400",
+        "17772152/005400",
+        "17772152/000400",
         "17772152/000400 42000",
+        "17772152/000400",
+        "17772152/000400",
+        "17772152/002000",
+        "200G",
     ]
-    assert lines[-2:] == ["17772152/002000", "200G"]
-    assert lines.count("17772152/000400") == 2
 
 
 def test_eighth_bit_is_ignored(pty: tuple[int, int]) -> None:
@@ -212,10 +228,13 @@ def test_dropped_echo_names_the_character(pty: tuple[int, int]) -> None:
     assert fake.deposits == []
 
 
-def test_unexpected_sa_stops_before_depositing(pty: tuple[int, int]) -> None:
+def test_unexpected_sa_times_out_before_depositing(
+    pty: tuple[int, int], monkeypatch: pytest.MonkeyPatch
+) -> None:
     master, slave = pty
+    monkeypatch.setattr(frd_start, "SA_TIMEOUT_SECONDS", 0.1)
     with FakeOdt(master, sa_after_ip=0o1234) as fake:
-        with pytest.raises(OdtError, match="17772152 reads 001234, not 005400"):
+        with pytest.raises(OdtError, match="SA reads 001234, not 005400"):
             start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
     assert fake.deposits == [(REGISTERS.ip, IP_INIT)]
 
@@ -224,8 +243,8 @@ def test_sa_never_ready_times_out(
     pty: tuple[int, int], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     master, slave = pty
-    monkeypatch.setattr(frd_start, "SA_READY_TIMEOUT_SECONDS", 0.1)
-    with FakeOdt(master, sa_busy_reads=10**6) as fake:
+    monkeypatch.setattr(frd_start, "SA_TIMEOUT_SECONDS", 0.1)
+    with FakeOdt(master, sa_at_end=SA_STEPS[1][0]) as fake:
         with pytest.raises(OdtError, match="SA reads 000400, not 002000"):
             start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
     assert fake.started_at is None

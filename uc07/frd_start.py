@@ -40,7 +40,8 @@ FRD_START_ADDRESS = 0o200
 # Wait after the last SA deposit before polling SA for SA_FRD_READY.
 PAUSE_SECONDS = 1.0
 SA_POLL_INTERVAL_SECONDS = 0.25
-SA_READY_TIMEOUT_SECONDS = 10.0
+# How long SA may take to reach each expected reading.
+SA_TIMEOUT_SECONDS = 10.0
 # Wait for each echo and each ODT reply.
 REPLY_TIMEOUT_SECONDS = 2.0
 # How long to copy the FRD's output after starting it.
@@ -219,15 +220,15 @@ class Odt:
             out.flush()
 
 
-def wait_for_frd(odt: Odt, registers: Registers) -> None:
-    """Polls SA until it reads SA_FRD_READY."""
-    time.sleep(PAUSE_SECONDS)
-    deadline = time.monotonic() + SA_READY_TIMEOUT_SECONDS
-    while (contents := odt.examine(registers.sa)) != SA_FRD_READY:
+def wait_for_sa(odt: Odt, registers: Registers, expected: int) -> None:
+    """Polls SA until it reads expected; any other reading only means the
+    UC07 has not got there yet, so only the timeout fails."""
+    deadline = time.monotonic() + SA_TIMEOUT_SECONDS
+    while (contents := odt.examine(registers.sa)) != expected:
         if time.monotonic() >= deadline:
             raise OdtError(
-                f"SA reads {contents:06o}, not {SA_FRD_READY:06o},"
-                f" after {SA_READY_TIMEOUT_SECONDS:g} s"
+                f"SA reads {contents:06o}, not {expected:06o},"
+                f" after {SA_TIMEOUT_SECONDS:g} s"
             )
         time.sleep(SA_POLL_INTERVAL_SECONDS)
 
@@ -237,8 +238,10 @@ def start_frd(odt: Odt, registers: Registers) -> None:
     odt.wake()
     odt.deposit(registers.ip, IP_INIT)
     for expected, value in SA_STEPS:
+        wait_for_sa(odt, registers, expected)
         odt.deposit(registers.sa, value, expected)
-    wait_for_frd(odt, registers)
+    time.sleep(PAUSE_SECONDS)
+    wait_for_sa(odt, registers, SA_FRD_READY)
     odt.go(FRD_START_ADDRESS)
 
 
