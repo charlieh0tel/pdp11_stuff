@@ -108,12 +108,18 @@ def configure_port(fd: int, baud: int) -> None:
 
 
 class Odt:
-    """The console ODT of a halted PDP-11 on fd."""
+    """The console ODT of a halted PDP-11, read from read_fd and written to
+    write_fd, which may be the same serial port."""
 
     def __init__(
-        self, fd: int, log: TextIO, timeout: float = REPLY_TIMEOUT_SECONDS
+        self,
+        read_fd: int,
+        write_fd: int,
+        log: TextIO,
+        timeout: float = REPLY_TIMEOUT_SECONDS,
     ) -> None:
-        self._fd = fd
+        self._read_fd = read_fd
+        self._write_fd = write_fd
         self._log = log
         self._timeout = timeout
 
@@ -122,17 +128,17 @@ class Odt:
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             return b""
-        ready, _, _ = select.select([self._fd], [], [], remaining)
+        ready, _, _ = select.select([self._read_fd], [], [], remaining)
         if not ready:
             return b""
-        data = os.read(self._fd, 1)
+        data = os.read(self._read_fd, 1)
         if not data:
             raise OdtError("the serial port closed")
         return bytes([data[0] & ASCII_MASK])
 
     def _type(self, char: str) -> None:
         """Sends char and waits for its echo."""
-        os.write(self._fd, char.encode("ascii"))
+        os.write(self._write_fd, char.encode("ascii"))
         echo = self._read_byte(time.monotonic() + self._timeout)
         if echo != char.encode("ascii"):
             received = repr(echo) if echo else "nothing"
@@ -153,14 +159,14 @@ class Odt:
 
     def _prompt(self) -> None:
         """Ends the line with CR and waits for the prompt."""
-        os.write(self._fd, CR)
+        os.write(self._write_fd, CR)
         received = self._read_until(ODT_PROMPT, "prompt")
         if received.strip(LINE_ENDS) != ODT_PROMPT:
             raise OdtError(f"expected the prompt; received {received!r}")
 
     def wake(self) -> None:
         """Types CR and waits for a prompt, ignoring what comes before it."""
-        os.write(self._fd, CR)
+        os.write(self._write_fd, CR)
         deadline = time.monotonic() + self._timeout
         received = b""
         while not received.endswith(ODT_PROMPT):
@@ -209,7 +215,7 @@ class Odt:
         """Starts the CPU at address.  Does not wait for the G's echo."""
         for char in f"{address:o}":
             self._type(char)
-        os.write(self._fd, GO.encode("ascii"))
+        os.write(self._write_fd, GO.encode("ascii"))
         print(f"{address:o}{GO}", file=self._log)
 
     def copy_output(self, seconds: float, out: BinaryIO) -> None:
@@ -283,7 +289,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     try:
         configure_port(fd, arguments.baud)
-        odt = Odt(fd, sys.stderr)
+        odt = Odt(fd, fd, sys.stderr)
         start_frd(odt, registers)
         odt.copy_output(arguments.watch, sys.stdout.buffer)
     except (ValueError, OdtError, OSError) as error:

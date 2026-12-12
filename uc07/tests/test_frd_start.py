@@ -184,9 +184,11 @@ def test_start_frd_types_the_bootstrap(pty: tuple[int, int]) -> None:
     master, slave = pty
     log = io.StringIO()
     with FakeOdt(master, sa_busy_reads=2) as fake:
-        start_frd(Odt(slave, log, FAST_TIMEOUT_SECONDS), REGISTERS)
+        start_frd(Odt(slave, slave, log, FAST_TIMEOUT_SECONDS), REGISTERS)
         out = io.BytesIO()
-        Odt(slave, log, FAST_TIMEOUT_SECONDS).copy_output(FAST_TIMEOUT_SECONDS, out)
+        Odt(slave, slave, log, FAST_TIMEOUT_SECONDS).copy_output(
+            FAST_TIMEOUT_SECONDS, out
+        )
     assert fake.deposits == [
         (REGISTERS.ip, IP_INIT),
         (REGISTERS.sa, SA_STEPS[0][1]),
@@ -215,7 +217,7 @@ def test_start_frd_types_the_bootstrap(pty: tuple[int, int]) -> None:
 def test_eighth_bit_is_ignored(pty: tuple[int, int]) -> None:
     master, slave = pty
     with FakeOdt(master, parity=True) as fake:
-        start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
+        start_frd(Odt(slave, slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
     assert fake.started_at == FRD_START_ADDRESS
 
 
@@ -224,7 +226,7 @@ def test_dropped_echo_names_the_character(pty: tuple[int, int]) -> None:
     # The wake CR is typed first; then "17772150/", so index 4 is a "7".
     with FakeOdt(master, drop_echo_at=4) as fake:
         with pytest.raises(OdtError, match="typed '7'; ODT echoed nothing"):
-            start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
+            start_frd(Odt(slave, slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
     assert fake.deposits == []
 
 
@@ -235,7 +237,7 @@ def test_unexpected_sa_times_out_before_depositing(
     monkeypatch.setattr(frd_start, "SA_TIMEOUT_SECONDS", 0.1)
     with FakeOdt(master, sa_after_ip=0o1234) as fake:
         with pytest.raises(OdtError, match="SA reads 001234, not 005400"):
-            start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
+            start_frd(Odt(slave, slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
     assert fake.deposits == [(REGISTERS.ip, IP_INIT)]
 
 
@@ -246,7 +248,7 @@ def test_sa_never_ready_times_out(
     monkeypatch.setattr(frd_start, "SA_TIMEOUT_SECONDS", 0.1)
     with FakeOdt(master, sa_at_end=SA_STEPS[1][0]) as fake:
         with pytest.raises(OdtError, match="SA reads 000400, not 002000"):
-            start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
+            start_frd(Odt(slave, slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
     assert fake.started_at is None
 
 
@@ -254,13 +256,13 @@ def test_no_device_raises(pty: tuple[int, int]) -> None:
     master, slave = pty
     with FakeOdt(master, no_device=True):
         with pytest.raises(OdtError, match="answered '\\?'"):
-            start_frd(Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
+            start_frd(Odt(slave, slave, io.StringIO(), FAST_TIMEOUT_SECONDS), REGISTERS)
 
 
 def test_silent_port_has_no_prompt(pty: tuple[int, int]) -> None:
     _, slave = pty
     with pytest.raises(OdtError, match="no ODT prompt"):
-        Odt(slave, io.StringIO(), FAST_TIMEOUT_SECONDS).wake()
+        Odt(slave, slave, io.StringIO(), FAST_TIMEOUT_SECONDS).wake()
 
 
 def test_main_starts_the_frd(
