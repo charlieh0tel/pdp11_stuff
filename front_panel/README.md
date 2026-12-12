@@ -2,13 +2,8 @@
 
 | Path | What |
 |---|---|
-| `board/` | the front panel board, a KiCad 10 project |
-| `firmware/pdp11_03_panel_emulator/` | Arduino panel emulator (with a Makefile using arduino-cli) |
-| `firmware/pdp11_03_panel_emulator_atx/` | the emulator's variant for ATX power |
+| `board/` | the front panel board (KiCad) |
+| `firmware/pdp11_03_panel_emulator/` | Arduino panel emulator (`make`, using arduino-cli) |
+| `firmware/pdp11_03_panel_emulator_atx/` | its ATX-power variant |
 
-Custom symbols, footprints and 3D models come from
-[kicad_libs](https://github.com/charlieh0tel/kicad_libs): clone it (with
-`git-lfs`) and set the KiCad path variable `CH_KICAD` to the clone.
-
-Moved here from [ee_stuff](https://github.com/charlieh0tel/ee_stuff) with
-history.
+Needs [kicad_libs](https://github.com/charlieh0tel/kicad_libs), with the KiCad path variable `CH_KICAD` set to your clone.
