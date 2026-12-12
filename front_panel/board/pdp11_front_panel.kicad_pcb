@@ -694,7 +694,7 @@
       (net 24 "/BPOK_H") (pinfunction "4B") (pintype "output") (solder_mask_margin 0.102) (tstamp c960ca99-d391-403e-b3ea-f04a4af87bca))
     (pad "16" smd roundrect (at 2.475 -4.445) (size 1.97 0.6) (layers "F.Cu" "F.Paste" "F.Mask") (roundrect_rratio 0.07)
       (net 3 "+5VA") (pinfunction "VCC") (pintype "power_in") (solder_mask_margin 0.102) (tstamp 3430a1a1-8475-4290-bcb5-fffaf402788f))
-    (model "/home/ch/src/ee_stuff/kicad/3dmodels/SOIC127P600X175-16N.step"
+    (model "${CH_KICAD}/3dmodels/SOIC127P600X175-16N.step"
       (offset (xyz 0 0 0))
       (scale (xyz 1 1 1))
       (rotate (xyz -90 0 0))
