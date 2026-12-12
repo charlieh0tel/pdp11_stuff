@@ -25,6 +25,12 @@ TAPE_ROOT_DUMP = "ts(0,5)"
 STANDALONE_DISK = "ra(0,0)"
 DISK_KERNEL = "ra(0,0,0)unix"
 TAPE_DEVICE = "/dev/rmt12"
+# The standalone programs' source, with /boot's; its boot.c chooses with
+# AUTOMULTIUSER whether a cold start asks for a kernel or counts down to one.
+PDPSTAND_DIR = "/sys/pdpstand"
+AUTOMULTIUSER_OFF = "#define AUTOMULTIUSER 0"
+AUTOMULTIUSER_ON = "#define AUTOMULTIUSER 1"
+BOOT_SOURCE_COPY = "/tmp/boot.c"
 # The default image's time zone, in /usr/share/zoneinfo.
 TIME_ZONE = "GMT"
 
@@ -218,6 +224,22 @@ def install_kernel(console: Console, name: str, source_dir: Path) -> None:
     console.shell("make install")
 
 
+def install_automultiuser_boot(console: Console) -> None:
+    """Rebuilds /boot to count down and boot multiuser from a cold start, as
+    the distribution's setup document describes."""
+    console.shell(f"cd {PDPSTAND_DIR}")
+    console.shell(
+        f"sed 's/^{AUTOMULTIUSER_OFF}/{AUTOMULTIUSER_ON}/' boot.c > {BOOT_SOURCE_COPY}"
+    )
+    console.shell(f"grep '^{AUTOMULTIUSER_ON}' {BOOT_SOURCE_COPY}")
+    # cp keeps the owner and mode of the existing file.
+    console.shell(f"cp {BOOT_SOURCE_COPY} boot.c")
+    console.shell(f"rm {BOOT_SOURCE_COPY}")
+    console.shell("make boot", timeout=LONG_TIMEOUT_SECONDS)
+    console.shell("install -s -m 744 boot /")
+    console.shell("make clean")
+
+
 def build_default(console: Console) -> None:
     console.boot_to_multiuser()
     console.shell(f"hostname {config.HOSTNAME}")
@@ -234,6 +256,7 @@ def build_default(console: Console) -> None:
     # Keep the GENERIC kernel around.
     console.shell("cp -p /unix /genunix")
     install_kernel(console, "DEFAULT", DEFAULTS_DIR)
+    install_automultiuser_boot(console)
 
     console.copy_local_file(
         DEFAULTS_DIR / "MAKEDEV.local", "/dev/MAKEDEV.local", "root", "wheel", "0555"
