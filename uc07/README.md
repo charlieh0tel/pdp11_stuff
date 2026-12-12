@@ -52,9 +52,10 @@ protocols, add:
 
 | Name | Program | Name | U/D | FullScr | IO-Red. | Multi |
 |---|---|---|---|---|---|---|
-| `uc07 frd` | `python3 /path/to/uc07/frd_start.py --stdio` | N | U | N | Y | N |
+| `uc07 frd` | `python3 /path/to/uc07/frd_start.py --stdio` | N | D | N | Y | N |
 
-With the PDP-11 at `@`, Ctrl-A S and `uc07 frd` start it.  Minicom
+It is a download entry, like `rz`, so that minicom asks for no file.
+With the PDP-11 at `@`, Ctrl-A R and `uc07 frd` start it.  Minicom
 shows its log, on stderr, in a window, and the FRD's output in the
 terminal once it exits.
 
