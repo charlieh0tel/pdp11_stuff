@@ -5,6 +5,8 @@ from dataclasses import dataclass
 
 LABEL = "2BSD11"
 HOSTNAME = "pdp11"
+# fsck's scratch file for a file system too big for its tables in memory.
+FSCK_SCRATCH = "/tmp/fsck"
 
 SECTOR_BYTES = 512
 MEGABYTE_SECTORS = 2**20 // SECTOR_BYTES
