@@ -122,15 +122,28 @@ def _extract_tape_file(console: Console, file_number: int) -> None:
     console.shell(f"tar xpbf 20 {TAPE_DEVICE}", timeout=LONG_TIMEOUT_SECONDS)
 
 
+def make_file_system(console: Console, device: str) -> None:
+    """Makes a file system on device, such as ra0d, and marks it clean.
+
+    newfs leaves it without the clean flag, and unmounting does not set it, so
+    every boot's fsck -p would check all of it.  A full fsck sets it.
+    """
+    console.shell(f"newfs {device}", timeout=LONG_TIMEOUT_SECONDS)
+    console.shell(
+        f"fsck -t {config.FSCK_SCRATCH} /dev/r{device}", timeout=LONG_TIMEOUT_SECONDS
+    )
+    console.shell(f"rm -f {config.FSCK_SCRATCH}")
+
+
 def build_usr(console: Console) -> None:
     usr = config.USR.device
     console.boot_to_single_user("rq0")
     console.shell(f"hostname {config.HOSTNAME}")
     console.set_clock()
 
-    console.shell(f"newfs {config.HOME.device}", timeout=LONG_TIMEOUT_SECONDS)
+    make_file_system(console, config.HOME.device)
     console.shell(f"mkdir {config.HOME.mount}")
-    console.shell(f"newfs {usr}", timeout=LONG_TIMEOUT_SECONDS)
+    make_file_system(console, usr)
     console.shell(f"mount /dev/{usr} /usr")
 
     console.shell("cd /dev")

@@ -6,8 +6,8 @@ It runs with the site's blank home disk attached as well as the system disk.
 from pathlib import Path
 
 from bsdbuild import config
-from bsdbuild.console import LONG_TIMEOUT_SECONDS, Console
-from bsdbuild.steps import install_kernel
+from bsdbuild.console import Console
+from bsdbuild.steps import install_kernel, make_file_system
 
 CUSTOM_DIR = Path(__file__).parent.parent / "custom"
 LABEL = "MURGATROID"
@@ -115,7 +115,7 @@ def _set_up_disks(console: Console) -> None:
     console.shell(f"disklabel -W {config.HOME_DISK}")
     console.shell(f"disklabel -r -R {config.HOME_DISK} {HOME_LABEL_FILE}")
     console.shell(f"rm {LABEL_FILE} {HOME_LABEL_FILE}")
-    console.shell(f"newfs {config.SITE_HOME.device}", timeout=LONG_TIMEOUT_SECONDS)
+    make_file_system(console, config.SITE_HOME.device)
 
 
 def customize(console: Console) -> None:

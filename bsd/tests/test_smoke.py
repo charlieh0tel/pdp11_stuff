@@ -5,6 +5,7 @@ import pytest
 from bsdbuild import config
 from bsdbuild.smoke import (
     FSCK_SOUND_PATTERNS,
+    clean_pattern,
     label_pattern,
     mount_pattern,
     mounted,
@@ -87,3 +88,23 @@ def test_fsck_sound_patterns_accept_sound_report() -> None:
 @pytest.mark.parametrize("line", FSCK_DAMAGE_LINES)
 def test_fsck_sound_patterns_reject_damage(line: str) -> None:
     assert not _sound(line)
+
+
+@pytest.mark.parametrize(
+    ("partition", "line"),
+    [
+        (config.ROOT, "/dev/ra0a: file system is clean; not checking"),
+        (config.USR, "/dev/rra0d: file system is clean; not checking"),
+        (config.SITE_HOME, "/dev/rra1a: file system is clean; not checking"),
+    ],
+)
+def test_clean_pattern_matches_fsck_preen(
+    partition: config.Partition, line: str
+) -> None:
+    assert re.search(clean_pattern(partition), line)
+
+
+def test_clean_pattern_rejects_a_checked_file_system() -> None:
+    assert not re.search(
+        clean_pattern(config.SITE_HOME), "/dev/rra1a: 8 files, 8 used, 2093048 free"
+    )
