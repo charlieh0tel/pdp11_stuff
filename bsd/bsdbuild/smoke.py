@@ -33,6 +33,10 @@ TELNET_TERM = "vt100"
 # Marks the user's login check, so that the typed command, whose backquotes
 # keep it from matching, is not taken for the answer.
 USER_CHECK = "LOGGEDIN"
+# What fsck -p, run as /etc/rc runs it, with no file system named and with a
+# scratch file, says of each one in /etc/fstab that it skips for its clean
+# flag.  fsck finds that it needs the scratch file before it reads the flag.
+FSCK_CLEAN = "file system is clean; not checking"
 # fsck's report, and the lines of it that fsck -n prints for a sound file
 # system.  fsck -n exits 0 even after finding damage, so any other line fails.
 FSCK_REPORT = "/tmp/fsck.out"
@@ -53,6 +57,12 @@ def label_pattern(partition: config.Partition) -> str:
         f"^  {partition.letter}: *{partition.size} *{partition.start} "
         f"*{partition.fstype} "
     )
+
+
+def clean_pattern(partition: config.Partition) -> str:
+    """Returns the grep pattern for fsck -p's line skipping partition as
+    clean; it names the root by its block device and the rest by raw."""
+    return f"^/dev/r*{partition.device}: {FSCK_CLEAN}$"
 
 
 def sound_filter() -> str:
@@ -81,6 +91,13 @@ def _check_label(
 def _check_file_systems(
     console: Console, partitions: Sequence[config.Partition]
 ) -> None:
+    # Before anything writes to them: each must be clean, or each boot checks
+    # it in full.
+    console.shell(
+        f"fsck -p -t {config.FSCK_SCRATCH} > {FSCK_REPORT} 2>&1; cat {FSCK_REPORT}"
+    )
+    for partition in mounted(partitions):
+        console.shell(f"grep '{clean_pattern(partition)}' {FSCK_REPORT}")
     # In single-user, with only the root mounted, read-only checks.
     for partition in mounted(partitions):
         console.shell(
