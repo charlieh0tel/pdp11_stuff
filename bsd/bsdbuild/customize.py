@@ -3,6 +3,7 @@
 It runs with the site's blank home disk attached as well as the system disk.
 """
 
+import re
 from pathlib import Path
 
 from bsdbuild import config
@@ -26,6 +27,11 @@ DOT_FILES_DIR = CUSTOM_DIR / "home" / USER_NAME
 HASH_SOURCE = "/tmp/hash.c"
 HASH_PROGRAM = "/tmp/hash"
 ALIASES = "/etc/aliases"
+GROUP_FILE = "/etc/group"
+NEW_GROUP_FILE = "/tmp/group"
+# The groups the user joins, with the distribution's line for each: wheel to
+# su, and operator to read the raw disks, as for dump.
+USER_GROUPS = {"wheel": "wheel:*:0:root", "operator": "operator:*:5:"}
 ZONE_SOURCE = "/tmp/pacific"
 ZONE_DIR = "/tmp/zoneinfo"
 # The zone that custom/pacific names, and a change it makes, as zdump shows it.
@@ -58,9 +64,30 @@ def _add_user(console: Console) -> None:
         console.copy_local_file(
             dot_file, f"{USER_HOME}/{dot_file.name}", USER_NAME, USER_GROUP, "0644"
         )
+    _join_groups(console)
     # Root's mail goes to the user, whose .forward the machine step writes.
     console.shell(f"echo 'root: {USER_NAME}' >> {ALIASES}")
     console.shell("newaliases")
+
+
+def group_line(line: str) -> str:
+    """Returns a distribution /etc/group line with root and the user as its
+    members."""
+    return f"{line.rsplit(':', 1)[0]}:root,{USER_NAME}"
+
+
+def _join_groups(console: Console) -> None:
+    # Fails unless each line is as distributed, so no member is lost.
+    expressions = " ".join(
+        f"-e 's/^{re.escape(line)}$/{group_line(line)}/'"
+        for line in USER_GROUPS.values()
+    )
+    console.shell(f"sed {expressions} {GROUP_FILE} > {NEW_GROUP_FILE}")
+    for line in USER_GROUPS.values():
+        console.shell(f"grep '^{re.escape(group_line(line))}$' {NEW_GROUP_FILE}")
+    # cp keeps the owner and mode of the existing file.
+    console.shell(f"cp {NEW_GROUP_FILE} {GROUP_FILE}")
+    console.shell(f"rm {NEW_GROUP_FILE}")
 
 
 def _set_time_zone(console: Console) -> None:

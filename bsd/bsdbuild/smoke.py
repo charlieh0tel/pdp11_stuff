@@ -167,6 +167,8 @@ def run_site(simulator: str, disk: Path, home: Path, port: int, name: str) -> No
         console.shell(
             f'test "`cat {machine.FORWARD_FILE}`" = {machine.forward_address(name)}'
         )
+        for group in customize.USER_GROUPS:
+            console.shell(f"groups {customize.USER_NAME} | grep -w {group}")
         _check_user_login(port)
         console.shell("sync")
         console.halt()
