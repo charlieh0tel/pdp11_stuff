@@ -33,8 +33,6 @@ TELNET_TERM = "vt100"
 # Marks the user's login check, so that the typed command, whose backquotes
 # keep it from matching, is not taken for the answer.
 USER_CHECK = "LOGGEDIN"
-# fsck's scratch file for a file system too big for its tables in memory.
-FSCK_SCRATCH = "/tmp/fsck"
 # fsck's report, and the lines of it that fsck -n prints for a sound file
 # system.  fsck -n exits 0 even after finding damage, so any other line fails.
 FSCK_REPORT = "/tmp/fsck.out"
@@ -88,7 +86,7 @@ def _check_file_systems(
         console.shell(
             # -f checks a clean file system too; -t names the scratch file
             # rather than prompting for it only when one is needed.
-            f"fsck -f -n -t {FSCK_SCRATCH} /dev/r{partition.device} "
+            f"fsck -f -n -t {config.FSCK_SCRATCH} /dev/r{partition.device} "
             f"> {FSCK_REPORT} 2>&1; status=$?; cat {FSCK_REPORT}; "
             "test $status = 0",
             timeout=LONG_TIMEOUT_SECONDS,
@@ -98,7 +96,7 @@ def _check_file_systems(
             f"sed {sound_filter()} {FSCK_REPORT} > {FSCK_UNEXPECTED} && "
             f"test ! -s {FSCK_UNEXPECTED}"
         )
-    console.shell(f"rm -f {FSCK_SCRATCH} {FSCK_REPORT} {FSCK_UNEXPECTED}")
+    console.shell(f"rm -f {config.FSCK_SCRATCH} {FSCK_REPORT} {FSCK_UNEXPECTED}")
 
 
 def _check_mounts(console: Console, partitions: Sequence[config.Partition]) -> None:
