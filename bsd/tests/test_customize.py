@@ -3,6 +3,7 @@ from bsdbuild.customize import (
     USER_HOME,
     USER_NAME,
     USER_SHELL,
+    group_line,
     user_entry,
 )
 
@@ -25,3 +26,11 @@ def test_dot_files_are_present() -> None:
 
 def test_user_name_can_salt_crypt() -> None:
     assert len(USER_NAME) == 2
+
+
+def test_group_line_sets_root_and_the_user_as_members() -> None:
+    assert group_line("wheel:*:0:root") == "wheel:*:0:root,ch"
+
+
+def test_group_line_fills_an_empty_member_list() -> None:
+    assert group_line("operator:*:5:") == "operator:*:5:root,ch"
