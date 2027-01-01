@@ -1,38 +1,18 @@
-CFLAGS:=-Wall -Werror
 LOAD_ADDRESS:=0100000
 START_ADDRESS:=0143000
 
-all: mdrsys.abs checksum
-.PHONY: clean
+all: mdrsys.abs
 
-mdrsys.abs: mdrsys_le16.bin bin2abs
-	./bin2abs $(LOAD_ADDRESS) $(START_ADDRESS) mdrsys_le16.bin > $@
+include ../romtools/rom.mk
+
+mdrsys.abs: mdrsys_le16.bin $(BIN2ABS)
+	$(BIN2ABS) $(LOAD_ADDRESS) $(START_ADDRESS) mdrsys_le16.bin > $@
 
 mdrsys_le16.bin: r4_19_apr_83_le16.bin r5_19_apr_83_le16.bin r6_19_apr_83_le16.bin
 	cat $^ > $@
 
-r4_19_apr_83_le16.bin: combine r4l_19_apr_83_cs3103.bin r4h_19_apr_83_cs89e5.bin
-	./combine r4l_19_apr_83_cs3103.bin r4h_19_apr_83_cs89e5.bin > $@
+$(eval $(call rom_interleave,r4_19_apr_83_le16.bin,r4l_19_apr_83_cs3103.bin,r4h_19_apr_83_cs89e5.bin))
+$(eval $(call rom_interleave,r5_19_apr_83_le16.bin,r5l_19_apr_83_cs959c.bin,r5h_19_apr_83_cse327.bin))
+$(eval $(call rom_interleave,r6_19_apr_83_le16.bin,r6l_19_apr_83_cs8009.bin,r6h_19_apr_83_cs71a1.bin))
 
-r5_19_apr_83_le16.bin: combine r5l_19_apr_83_cs959c.bin r5h_19_apr_83_cse327.bin
-	./combine r5l_19_apr_83_cs959c.bin r5h_19_apr_83_cse327.bin > $@
-
-r6_19_apr_83_le16.bin: combine r6l_19_apr_83_cs8009.bin r6h_19_apr_83_cs71a1.bin
-	./combine r6l_19_apr_83_cs8009.bin r6h_19_apr_83_cs71a1.bin > $@
-
-combine: combine.c
-
-checksum: checksum.c
-
-bin2abs: bin2abs.c
-
-clean:
-	rm -f mdrsys_le16.bin mdrsys.abs
-	rm -f r4_19_apr_83_le16.bin
-	rm -f r5_19_apr_83_le16.bin
-	rm -f r6_19_apr_83_le16.bin
-	rm -f combine checksum bin2abs
-
-.PHONY: clean
-
-.DELETE_ON_ERROR:
+ROM_OUTPUTS+=mdrsys_le16.bin mdrsys.abs
