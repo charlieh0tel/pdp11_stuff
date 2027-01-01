@@ -52,6 +52,8 @@ You can run this under simh:
 
 Enter 'G' to start.   It does not currently respond to input.
 
+`make check` verifies the checksums against the labels.
+
 ## Details
 
 The chips (Intel D2732A, 4K x 8bit) were installed in sockets XE41/42,
